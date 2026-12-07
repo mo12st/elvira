@@ -1,0 +1,91 @@
+package com.paperink.feature.library
+
+import com.paperink.core.model.Book
+import com.paperink.core.model.Collection
+import com.paperink.core.model.ReadingStatus
+
+enum class LibraryView(val storage: String) {
+    GRID("grid"), LIST("list"), SHELF("shelf");
+
+    companion object {
+        fun from(value: String?): LibraryView = entries.firstOrNull { it.storage == value } ?: GRID
+    }
+}
+
+enum class LibrarySort(val storage: String) {
+    RECENT("recent"), TITLE("title"), AUTHOR("author"), RATING("rating"), YEAR("year");
+
+    companion object {
+        fun from(value: String?): LibrarySort = entries.firstOrNull { it.storage == value } ?: RECENT
+    }
+}
+
+data class LibraryState(
+    val isLoading: Boolean = true,
+    val books: List<Book> = emptyList(),
+    val totalCount: Int = 0,
+    val missingMetadata: Int = 0,
+    val importProgress: ImportProgress? = null,
+    val query: String = "",
+    val searchOpen: Boolean = false,
+    val filter: ReadingStatus? = null,
+    val sort: LibrarySort = LibrarySort.RECENT,
+    val view: LibraryView = LibraryView.GRID,
+    val selection: Set<Long> = emptySet(),
+    val collections: List<Collection> = emptyList(),
+    val panel: LibraryPanel = LibraryPanel.NONE,
+    val menu: LibraryMenu = LibraryMenu.NONE,
+    val importMessage: ImportMessage? = null,
+    val scanMessage: ScanMessage? = null,
+    val folder: BookFolder? = null,
+    val scanning: Boolean = false,
+    val scanFound: Int = 0,
+) {
+    val isSelecting: Boolean get() = selection.isNotEmpty()
+    val hasNoBooksAtAll: Boolean get() = !isLoading && totalCount == 0
+}
+
+/** Which file is being read right now, and how many are left. */
+data class ImportProgress(val index: Int, val total: Int, val fileName: String)
+
+/** The folder the person pointed Elvira at, once it has been granted. */
+data class BookFolder(val uri: String, val name: String)
+
+/**
+ * What to say after an import or a folder scan. Most of the time it is a count of what
+ * arrived; the two other kinds exist because "nothing found" and "that folder is gone" are
+ * not the same as "0 added".
+ */
+data class ImportMessage(
+    val added: Int = 0,
+    val duplicates: Int = 0,
+    val kind: Kind = Kind.IMPORTED,
+) {
+    enum class Kind { IMPORTED, NOTHING_FOUND, FOLDER_UNREADABLE }
+}
+
+/**
+ * What one folder scan saw, kept whole so the banner can say why nothing arrived: how many
+ * files were there, how many were the right kind, how many were already on the shelf, and
+ * whether the folder itself could be read at all.
+ */
+data class ScanMessage(
+    /** Empty for a scan of the whole phone, which has no folder to name. */
+    val folder: String,
+    val fromPhone: Boolean = false,
+    val found: Int,
+    val added: Int,
+    val duplicates: Int,
+    val seen: Int,
+    val skipped: Int,
+    val skippedNames: List<String>,
+    val unreadableFolders: Int,
+    val hiddenFolders: Int,
+    val tooDeepFolders: Int,
+    val heldNothing: Boolean,
+    val nothingCouldBeRead: Boolean,
+)
+
+enum class LibraryPanel { NONE, STATUS, COLLECTION, DELETE }
+
+enum class LibraryMenu { NONE, SORT, VIEW }

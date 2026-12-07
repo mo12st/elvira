@@ -1,0 +1,480 @@
+package com.paperink.app.reader
+
+import android.graphics.pdf.PdfRenderer
+import android.net.Uri
+import android.os.ParcelFileDescriptor
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.paperink.core.data.db.OcrDao
+import com.paperink.core.data.ocr.OcrPipeline
+import com.paperink.core.data.ocr.OcrProgress
+import com.paperink.core.data.ocr.TessData
+import com.paperink.core.data.prefs.PreferencesRepository
+import com.paperink.core.data.reader.BookFiles
+import com.paperink.core.data.reader.EpubTextExtractor
+import com.paperink.core.data.reader.ReaderDocument
+import com.paperink.core.data.reader.ReadingPositionRules
+import com.paperink.core.data.reflow.ReflowPage
+import com.paperink.core.data.reader.TextDecoder
+import com.paperink.core.data.translate.TranslationOutcome
+import com.paperink.core.data.translate.TranslationService
+import com.paperink.core.data.repo.BookRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Why a book could not be opened. Each one has its own line on screen. */
+enum class ReaderProblem { NOT_FOUND, NO_FILE, UNREADABLE, TOO_LARGE, EMPTY, UNSUPPORTED, PDF_FAILED }
+
+/** Why a translation did not produce a result. Each one has its own line on screen. */
+enum class TranslationProblem { NO_TEXT, SAME_LANGUAGE, FAILED, NEEDS_WIFI }
+
+/** The translation sheet's state: what was asked, and what came back. */
+data class TranslationState(
+    val original: String = "",
+    val result: String? = null,
+    val busy: Boolean = false,
+    val problem: TranslationProblem? = null,
+)
+
+/** What the reader is showing. */
+sealed interface ReaderContent {
+    data object Loading : ReaderContent
+    data class Text(
+        val title: String,
+        val document: ReaderDocument,
+        val startOffset: Int,
+    ) : ReaderContent
+
+    data class Pdf(
+        val title: String,
+        val file: File,
+        val pages: Int,
+        val startPage: Int,
+    ) : ReaderContent
+
+    data class Failed(val problem: ReaderProblem, val detail: String? = null) : ReaderContent
+}
+
+data class ReaderState(
+    val content: ReaderContent = ReaderContent.Loading,
+    val fontScale: String = "default",
+    /** The page a PDF reader is on now, kept here so the same save path covers both formats. */
+    val page: Int = 0,
+    /** The name OCR read off the title page, when it read one. */
+    val ocrTitle: String? = null,
+    /** The author OCR read off the title page, when it read one. */
+    val ocrAuthor: String? = null,
+    /** How far the reading of the pages has got, for the line under the page. */
+    val ocr: OcrProgress = OcrProgress(),
+    /** auto, portrait or landscape: what the reading screen asked the phone to do. */
+    val orientation: String = "auto",
+    /** system, dim or bright: what the reading screen asked the window to do. */
+    val brightness: String = "system",
+    /** The place he marked on purpose, if any. */
+    val mark: Int? = null,
+    /** True when he is standing on the mark, so the control offers to remove it. */
+    val atMark: Boolean = false,
+    /** The translation sheet, when it is open. */
+    val translation: TranslationState? = null,
+    /**
+     * The page's paragraphs when its OCR is clean enough to read as text, or null when the page
+     * is only worth seeing as the scan. Null is what keeps a bad page from being offered as text.
+     */
+    val reflow: List<String>? = null,
+    /** True when he is reading the text of the page rather than looking at the scan. */
+    val textView: Boolean = false,
+    /** A place the reading surface should scroll to, and a counter so asking twice works. */
+    val jumpTarget: Int? = null,
+    val jumpNonce: Int = 0,
+)
+
+/**
+ * Opens one book and remembers the place.
+ *
+ * The save discipline is the one that was worth keeping from the older build: a scroll writes
+ * after 800 ms of quiet, the write happens at once when the screen stops or is thrown away,
+ * and a write that throws rolls the remembered place back so the next scroll tries again
+ * instead of silently losing where the person was.
+ */
+class ReaderViewModel(
+    private val bookId: Long,
+    private val books: BookRepository,
+    private val files: BookFiles,
+    private val preferences: PreferencesRepository,
+    private val ocrDao: OcrDao,
+    private val tessData: TessData,
+    private val translator: TranslationService,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(ReaderState())
+    val state: StateFlow<ReaderState> = _state.asStateFlow()
+
+    /** The page reader for this book, made when a PDF opens and thrown away with the screen. */
+    private var ocr: OcrPipeline? = null
+
+    /** The read of the current page's text, so a fast page turn does not keep an old answer. */
+    private var reflowJob: Job? = null
+
+    private var lastSaved: Int? = null
+    private var pending: Int? = null
+    private var saveJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            preferences.preferences.collect { prefs ->
+                _state.update {
+                    it.copy(
+                        fontScale = prefs.fontScale,
+                        orientation = prefs.readerOrientation,
+                        brightness = prefs.readerBrightness,
+                    )
+                }
+            }
+        }
+        load()
+    }
+
+    fun load() {
+        _state.update { it.copy(content = ReaderContent.Loading) }
+        viewModelScope.launch {
+            val book = withContext(Dispatchers.IO) { books.getBook(bookId) }
+                ?: return@launch fail(ReaderProblem.NOT_FOUND)
+            val uriString = book.fileUri?.takeIf { it.isNotBlank() }
+                ?: book.localPath?.takeIf { it.isNotBlank() }
+                ?: return@launch fail(ReaderProblem.NO_FILE)
+            val extension = uriString.substringAfterLast('.', "").lowercase()
+            val local = withContext(Dispatchers.IO) {
+                files.ensureLocal(bookId, Uri.parse(uriString), extension, book.localPath)
+            } ?: return@launch fail(ReaderProblem.UNREADABLE)
+            if (book.localPath != local.absolutePath) {
+                withContext(Dispatchers.IO) { books.saveLocalPath(bookId, local.absolutePath) }
+            }
+            lastSaved = book.readOffset
+            val mark = book.bookmarkOffset.takeIf { it > 0 }
+            _state.update { it.copy(mark = mark) }
+            when (extension) {
+                "txt" -> openText(book.title, local, book.readOffset)
+                "epub" -> openEpub(book.title, local, book.readOffset)
+                "pdf" -> openPdf(book.title, local, book.readOffset)
+                else -> fail(ReaderProblem.UNSUPPORTED)
+            }
+        }
+    }
+
+    private suspend fun openText(title: String, file: File, offset: Int) {
+        val size = withContext(Dispatchers.IO) { file.length() }
+        if (size > MAX_TEXT_BYTES) {
+            return fail(ReaderProblem.TOO_LARGE, megabytes(size))
+        }
+        val text = withContext(Dispatchers.IO) {
+            runCatching { TextDecoder.decode(file.readBytes()) }.getOrNull()
+        } ?: return fail(ReaderProblem.UNREADABLE)
+        if (text.isBlank()) return fail(ReaderProblem.EMPTY)
+        val document = ReaderDocument.fromPlainText(text)
+        if (document.paragraphs.isEmpty()) return fail(ReaderProblem.EMPTY)
+        _state.update {
+            it.copy(
+                content = ReaderContent.Text(
+                    title = title,
+                    document = document,
+                    startOffset = ReadingPositionRules.clampOffset(offset, document.length),
+                ),
+            )
+        }
+    }
+
+    private suspend fun openEpub(title: String, file: File, offset: Int) {
+        val document = withContext(Dispatchers.IO) { EpubTextExtractor.read(file) }
+            ?: return fail(ReaderProblem.UNREADABLE)
+        if (document.paragraphs.isEmpty()) return fail(ReaderProblem.EMPTY)
+        _state.update {
+            it.copy(
+                content = ReaderContent.Text(
+                    title = title,
+                    document = document,
+                    startOffset = ReadingPositionRules.clampOffset(offset, document.length),
+                ),
+            )
+        }
+    }
+
+    private suspend fun openPdf(title: String, file: File, offset: Int) {
+        val pages = withContext(Dispatchers.IO) {
+            runCatching {
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+                    PdfRenderer(descriptor).use { it.pageCount }
+                }
+            }.getOrNull()
+        }
+        if (pages == null || pages <= 0) return fail(ReaderProblem.PDF_FAILED, file.name)
+        val page = offset.coerceIn(0, pages - 1)
+        lastSaved = page
+        _state.update {
+            it.copy(content = ReaderContent.Pdf(title, file, pages, page), page = page)
+        }
+        startOcr(file, pages, page)
+        loadReflow(page)
+    }
+
+    /**
+     * Starts reading the pages while he reads the book: the first three pages first, so the name
+     * and author can appear, then the pages just ahead of him. The whole book only on his word.
+     */
+    private fun startOcr(file: File, pages: Int, page: Int) {
+        ocr?.close()
+        val pipeline = OcrPipeline(
+            bookId = bookId,
+            pageCount = pages,
+            dao = ocrDao,
+            tessData = tessData,
+            renderer = PdfOcrRenderer(file),
+        )
+        ocr = pipeline
+        viewModelScope.launch {
+            pipeline.progress.collect { progress -> _state.update { it.copy(ocr = progress) } }
+        }
+        viewModelScope.launch {
+            val identity = withContext(Dispatchers.Default) { pipeline.readIdentity(3) }
+            if (identity != null) {
+                _state.update { it.copy(ocrTitle = identity.title, ocrAuthor = identity.author) }
+            }
+            pipeline.startAhead(page)
+        }
+    }
+
+    /** Where he is now: a page number in a PDF, a character offset in text. */
+    private fun currentPosition(): Int = when (val content = _state.value.content) {
+        is ReaderContent.Pdf -> _state.value.page
+        is ReaderContent.Text -> pending ?: lastSaved ?: content.startOffset
+        else -> 0
+    }
+
+    /** Marks the place he is on, or removes the mark when he is already standing on it. */
+    fun toggleMark() {
+        val here = currentPosition()
+        val existing = _state.value.mark
+        val next = if (existing != null && existing == here) 0 else here
+        _state.update { it.copy(mark = next.takeIf { value -> value > 0 }, atMark = next > 0) }
+        viewModelScope.launch { books.saveBookmark(bookId, next) }
+    }
+
+    /** Translates a paragraph he held down. The text never leaves the phone. */
+    fun translateText(text: String) {
+        if (text.isBlank()) {
+            _state.update {
+                it.copy(translation = TranslationState(problem = TranslationProblem.NO_TEXT))
+            }
+            return
+        }
+        _state.update { it.copy(translation = TranslationState(original = text, busy = true)) }
+        runTranslation(text, allowDownload = false)
+    }
+
+    /** Translates the page he is on, using the text OCR read from it. */
+    fun translatePage() {
+        val content = _state.value.content
+        if (content !is ReaderContent.Pdf) return
+        val page = _state.value.page
+        viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { ocrDao.get(bookId, page)?.text }
+            if (stored.isNullOrBlank()) {
+                _state.update {
+                    it.copy(translation = TranslationState(problem = TranslationProblem.NO_TEXT))
+                }
+            } else {
+                _state.update {
+                    it.copy(translation = TranslationState(original = stored, busy = true))
+                }
+                runTranslation(stored, allowDownload = false)
+            }
+        }
+    }
+
+    /** Tries the same translation again, this time allowing the model download. */
+    fun retryTranslation(allowDownload: Boolean) {
+        val original = _state.value.translation?.original.orEmpty()
+        if (original.isBlank()) return
+        _state.update { it.copy(translation = TranslationState(original = original, busy = true)) }
+        runTranslation(original, allowDownload)
+    }
+
+    fun closeTranslation() {
+        _state.update { it.copy(translation = null) }
+    }
+
+    private fun runTranslation(text: String, allowDownload: Boolean) {
+        val target = java.util.Locale.getDefault().language.ifBlank { "en" }
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.Default) {
+                translator.translate(text, target, allowDownload)
+            }
+            _state.update { state ->
+                val sheet = state.translation ?: return@update state
+                val next = when (outcome) {
+                    is TranslationOutcome.Done -> sheet.copy(result = outcome.text, busy = false)
+                    TranslationOutcome.SameLanguage ->
+                        sheet.copy(busy = false, problem = TranslationProblem.SAME_LANGUAGE)
+                    TranslationOutcome.NeedsDownload ->
+                        sheet.copy(busy = false, problem = TranslationProblem.NEEDS_WIFI)
+                    TranslationOutcome.Failed ->
+                        sheet.copy(busy = false, problem = TranslationProblem.FAILED)
+                }
+                state.copy(translation = next)
+            }
+        }
+    }
+
+    /** Scrolls to a place in the text, used by the table of contents. */
+    fun jumpTo(offset: Int) {
+        _state.update { it.copy(jumpTarget = offset, jumpNonce = it.jumpNonce + 1) }
+    }
+
+    /** Goes back to the marked place. */
+    fun goToMark() {
+        val mark = _state.value.mark ?: return
+        when (_state.value.content) {
+            is ReaderContent.Pdf -> onPageChanged(mark)
+            is ReaderContent.Text -> _state.update {
+                it.copy(jumpTarget = mark, jumpNonce = it.jumpNonce + 1)
+            }
+            else -> Unit
+        }
+    }
+
+    /** Cycles the reading screen's brightness: the phone's own, then dim, then bright. */
+    fun cycleBrightness() {
+        val next = when (_state.value.brightness) {
+            "system" -> "dim"
+            "dim" -> "bright"
+            else -> "system"
+        }
+        _state.update { it.copy(brightness = next) }
+        viewModelScope.launch { preferences.setReaderBrightness(next) }
+    }
+
+    /** Cycles the screen's orientation lock: auto, then portrait, then landscape. */
+    fun cycleOrientation() {
+        val next = when (_state.value.orientation) {
+            "auto" -> "portrait"
+            "portrait" -> "landscape"
+            else -> "auto"
+        }
+        _state.update { it.copy(orientation = next) }
+        viewModelScope.launch { preferences.setReaderOrientation(next) }
+    }
+
+    /** Reads every page of the book. Only runs when he presses it. */
+    fun ocrWholeBook() {
+        ocr?.startWholeBook()
+    }
+
+    /** Reading stops when the app is not in front of him. */
+    fun setForeground(foreground: Boolean) {
+        ocr?.setForeground(foreground)
+    }
+
+    private fun fail(problem: ReaderProblem, detail: String? = null) {
+        _state.update { it.copy(content = ReaderContent.Failed(problem, detail)) }
+    }
+
+    /** A paragraph scrolled into view. The offset is where it starts in the whole text. */
+    fun onParagraphVisible(offset: Int) {
+        _state.update { it.copy(atMark = it.mark == offset) }
+        if (lastSaved == offset) return
+        pending = offset
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch {
+            delay(SAVE_DELAY_MS)
+            write()
+        }
+    }
+
+    fun onPageChanged(page: Int) {
+        _state.update { it.copy(page = page, atMark = it.mark == page) }
+        onParagraphVisible(page)
+        ocr?.startAhead(page)
+        loadReflow(page)
+    }
+
+    /**
+     * Switches between the text of the page and the scan of it.
+     *
+     * The page number is the place, and switching the view is not a move: it is read from the
+     * same page either way, and a page with no readable text cannot be switched to text at all.
+     */
+    fun setTextView(on: Boolean) {
+        _state.update { ReflowViewRules.afterSwitch(it, on) }
+    }
+
+    /** Reads this page's OCR, and decides once whether it is worth offering as text. */
+    private fun loadReflow(page: Int) {
+        reflowJob?.cancel()
+        reflowJob = viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { ocrDao.get(bookId, page) }
+            val paragraphs = stored?.let { entity ->
+                if (ReflowPage.worthReading(entity.text, entity.confidence, entity.layout)) {
+                    ReflowPage.paragraphs(entity.text, entity.layout)
+                } else {
+                    null
+                }
+            }?.takeIf { it.isNotEmpty() }
+            _state.update {
+                // A page that cannot be read as text falls back to the scan rather than showing
+                // an empty page, and the choice is remembered for the pages that can.
+                it.copy(reflow = paragraphs, textView = it.textView && paragraphs != null)
+            }
+        }
+    }
+
+    /** Writes the place now: called when the screen stops, and when it is thrown away. */
+    fun flush() {
+        saveJob?.cancel()
+        viewModelScope.launch { write() }
+    }
+
+    private suspend fun write() {
+        val target = pending ?: return
+        pending = null
+        val previous = lastSaved
+        lastSaved = target
+        val failure = withContext(Dispatchers.IO) {
+            runCatching { books.saveReadOffset(bookId, target) }.exceptionOrNull()
+        }
+        if (failure != null) lastSaved = previous
+    }
+
+    override fun onCleared() {
+        ocr?.close()
+        ocr = null
+        val target = pending
+        pending = null
+        if (target != null && target != lastSaved) {
+            // The screen is gone and no coroutine can run here, so the last write is made on a
+            // thread of its own. It is one small UPDATE and it is the difference between the
+            // place being kept and being lost.
+            val id = bookId
+            val daoWrite = books
+            Thread {
+                kotlinx.coroutines.runBlocking {
+                    runCatching { daoWrite.saveReadOffset(id, target) }
+                }
+            }.start()
+        }
+        super.onCleared()
+    }
+
+    companion object {
+        const val SAVE_DELAY_MS = 800L
+        const val MAX_TEXT_BYTES = 8L * 1024 * 1024
+
+        fun megabytes(bytes: Long): String = "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    }
+}

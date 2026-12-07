@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tile his logo sheet uses: deep green, with the mark in white. -->
+    <color name="ic_launcher_background">#2C6437</color>
+    <!-- The terracotta tile from the same sheet, kept as the alternative it is. -->
+    <color name="ic_launcher_background_terracotta">#B66A48</color>
+</resources>
