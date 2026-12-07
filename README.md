@@ -1,10 +1,11 @@
 # Elvira
 
-A quiet, local-first reading app for Android. Your books stay on your phone: Elvira keeps a
-shelf of the EPUB, PDF and TXT files you already own, reads their details out of the files
-themselves, and reads them to you on the same screen.
+A quiet, local-first reading app for Android, built for one reader and kept in a private
+repository. Your books stay on your phone: Elvira keeps a shelf of the EPUB, PDF and TXT files
+you already own, reads their details out of the files themselves, reads them on the same
+screen, and keeps what you look up and what you keep while reading.
 
-Current build: **0.7.8** (versionCode 19). Android 8.0 and newer (minSdk 26, targetSdk 34),
+Current build: **0.7.9** (versionCode 20). Android 8.0 and newer (minSdk 26, targetSdk 34),
 arm64 phones. Package `com.paperink`.
 
 ## What it does
@@ -40,6 +41,22 @@ arm64 phones. Package `com.paperink`.
 - **Contents sheet**: chapters for an EPUB, pages and the whole-book OCR job for a PDF.
 - **Settings**: the reading folder and the reading controls, in both languages.
 
+### The knowledge layer (0.7.9)
+
+- **Lookup**: a selected word gets its meanings from Wiktionary in the sheet that also
+  translates it. This is the only thing that leaves the phone on your behalf: one word, and
+  nothing else — no book, no page, no sentence, no identifier. The rule is enforced in
+  `LookupRules.singleWord`, which refuses anything with a space in it before a request is even
+  built, and a test asserts the fetch never fires for a passage.
+- **Vocabulary**: every lookup is kept, with the word, the book it came from, the page, how
+  many times you looked it up, and its meanings. It grows on its own from what you look up.
+- **Quotes**: keep a passage from the reader; the archive lists every kept quote with the book
+  and page, and each one can be copied, annotated or removed.
+- **Kept quotes paint on the page.** Reopening a book finds each kept quote by its own words
+  at the place it was kept, and tints it. If the text no longer matches, nothing is painted.
+- **Notes**: free-standing notes, written from the reader's pencil or from settings, listed
+  with their date. They are yours, not attached to a book.
+
 Everything is in Arabic and English, right-to-left and left-to-right, with the language chosen
 in settings or followed from the phone.
 
@@ -57,9 +74,11 @@ in settings or followed from the phone.
 
 ## Permissions and privacy
 
-The app declares `INTERNET` and `ACCESS_NETWORK_STATE` for one reason: ML Kit downloads a
-translation model the first time you ask for a language. After that the model works offline.
-There is no analytics, no account, no sync, and no upload of your books or your reading.
+The app declares `INTERNET` and `ACCESS_NETWORK_STATE` for two reasons: ML Kit downloads a
+translation model the first time you ask for a language, and a dictionary lookup has to reach
+Wiktionary. Both stop there. The model works offline after its first download; the lookup
+carries one word and nothing else. There is no analytics, no account, no sync, and no upload of
+your books or your reading.
 
 `android:allowBackup` is `false`, so the library database does not go into the phone's cloud
 backup either.
@@ -72,35 +91,32 @@ backup either.
   read their metadata, and marks them so nothing retries them by accident.
 - **PDF text comes from OCR, not from a text layer.** A born-digital PDF is read as a scan,
   because the reader shows the page. Extracting the embedded text is not there yet.
+- **The dictionary answers in one language at a time**, and a word Wiktionary has no page for
+  comes back empty rather than guessed.
+- **Vocabulary, quotes and notes have no search yet.** The lists scroll; they do not filter.
 - **The Arabic interface strings are my own translation**, not reviewed by a native speaker.
-- **Screenshots in `docs/` are renders** of the Compose UI made on a build machine, not
-  captures from a phone.
+- **Every frame in `app/src/test/snapshots` is a render** of the Compose UI made on a build
+  machine, not a capture from a phone.
 - **There is no online catalogue yet.** `core/data/src/main/java/com/paperink/core/data/online`
-  holds a data-layer sketch for free book sources and nothing in the app calls it; what each
-  source allows is recorded in `docs/online-sources.md`.
+  holds a data-layer sketch for free book sources, and the only part of it the app calls is the
+  dictionary; what each source allows is recorded in `docs/online-sources.md`.
 
 ## Building
 
-Needs JDK 17, an Android SDK with platform 34 and build-tools, and Gradle 8.7. There is no
-wrapper in the repository, so point `JAVA_HOME` and `ANDROID_HOME` (or `local.properties`)
-at your install and use your own `gradle`:
+JDK 17, an Android SDK with platform 34 and build-tools, Gradle 8.7. There is no wrapper in
+the repository, so point `JAVA_HOME` and `ANDROID_HOME` (or `local.properties`) at the local
+install and use that `gradle`:
 
 ```
 gradle :app:assembleRelease
 # app/build/outputs/apk/release/app-release.apk
 ```
 
-The release build is signed with a key that is **not** in this repository, and the build
-stops with an error rather than produce an unsigned or debug-signed release APK. Point it at
-your own key through the environment variables `PAPERINK_KEYSTORE`, `PAPERINK_KEY_ALIAS`,
-`PAPERINK_STORE_PASSWORD` and `PAPERINK_KEY_PASSWORD`, or a gitignored `signing.properties` at
-the repository root. `docs/signing.md` has the details.
-
-Debug builds need no key:
-
-```
-gradle :app:assembleDebug
-```
+The release build is signed with a key that is **not** in this repository, and the build stops
+with an error rather than produce an unsigned or debug-signed release APK. Point it at the key
+through `PAPERINK_KEYSTORE`, `PAPERINK_KEY_ALIAS`, `PAPERINK_STORE_PASSWORD` and
+`PAPERINK_KEY_PASSWORD`, or a gitignored `signing.properties` at the repository root.
+`docs/signing.md` has the details. Debug builds need no key: `gradle :app:assembleDebug`.
 
 ## Tests
 
@@ -109,22 +125,24 @@ gradle test
 ```
 
 Unit tests cover the metadata readers (including encrypted PDFs and real public-domain book
-files), the OCR layout and quality gate, the reflow rules, the selection rules, the
-repositories and the view models. `app/src/test/.../screenshots` renders the screens through
-Paparazzi and compares them with the images in `app/src/test/snapshots`.
+files), the OCR layout and quality gate, the reflow rules, the selection rules, the lookup
+rules, the repositories, the database migrations (run against a real 0.7.8 database file) and
+the view models. `app/src/test/.../screenshots` renders the screens through Paparazzi and
+compares them with the images in `app/src/test/snapshots`.
 
 ## Layout
 
 ```
-app/                    the Activity, navigation, the reader screen, the settings screen
+app/                    the Activity, navigation, the reader, settings, the knowledge screens
 core/model              the entities and the rules that do not need Android
-core/data               Room database, import, metadata readers, OCR, translation, reflow
+core/data               Room database, import, metadata readers, OCR, translation, reflow,
+                        dictionary lookup, vocabulary, quotes, notes
 core/designsystem       colours, type, the shared components, the fonts
 feature/home            the home screen
 feature/library         the shelf, the editor, import progress
 feature/details         a book's page
 feature/collections     collections
-docs/                   signing, the reader decision, online sources, screenshots
+docs/                   signing, the reader decision, online sources
 tools/                  one-off scripts used while building earlier versions
 ```
 
