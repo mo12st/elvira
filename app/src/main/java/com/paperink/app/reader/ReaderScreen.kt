@@ -9,6 +9,10 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -377,35 +381,46 @@ private fun ReaderTopBar(
     onBrightness: () -> Unit,
 ) {
     val palette = PaperTheme.palette
+    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
     Column(Modifier.fillMaxWidth().background(palette.background)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 14.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PaperIconButton(onClick = onBack) { IconBack(palette.ink) }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.ink,
-                maxLines = 1,
-                softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = 6.dp),
-            )
-            if (progress != null) {
+            // The book's name, and where he is under it: one column, not a name and a number
+            // pushed to opposite edges.
+            Column(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(
-                    text = stringResource(R.string.reader_percent, (progress * 100).toInt()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted,
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
                     maxLines = 1,
                     softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
+                if (progress != null) {
+                    Text(
+                        text = stringResource(R.string.reader_percent, (progress * 100).toInt()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkMuted,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
-        // The tools are glyphs, not sentences. A long press says what one does.
+        // The tools are glyphs, not sentences. A long press says what one does. They sit on the
+        // sheet's own tonal block, each on a target a thumb can find.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp)
+                .background(tone, RoundedCornerShape(18.dp))
+                .border(1.dp, palette.hairline, RoundedCornerShape(18.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ReaderTool(
@@ -460,7 +475,6 @@ private fun ReaderTopBar(
                 onClick = onOrientation,
             ) { tint -> IconRotate(tint) }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.hairline))
     }
 }
 
@@ -485,7 +499,7 @@ private fun ReaderTool(
     Box(contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .semantics { contentDescription = label }
                 .pointerInput(label) {
@@ -829,16 +843,19 @@ internal fun ContentsSheet(
     onStop: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
+    // The sheet's own surface, deeper than the page it covers, so the reading block can sit on
+    // it and read as a block.
+    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
     Box(
         Modifier
             .fillMaxSize()
-            .background(palette.background.copy(alpha = 0.96f)),
+            .background(palette.background.copy(alpha = 0.97f)),
     ) {
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.reader_contents),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = palette.ink,
                     modifier = Modifier.weight(1f),
                 )
@@ -849,66 +866,87 @@ internal fun ContentsSheet(
                     modifier = Modifier.clickableText(onClose),
                 )
             }
-            LazyColumn(Modifier.fillMaxSize().padding(top = 12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(1.dp).background(palette.hairline))
+
+            LazyColumn(Modifier.fillMaxSize().padding(top = 14.dp)) {
                 if (ocr != null) {
                     item {
-                        // Reading the whole book: the one place it belongs, with the book's structure.
+                        // Reading the whole book: its glyph, its name, its progress and Stop, all
+                        // in one block, because they are one thing.
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 10.dp),
+                                .background(tone, RoundedCornerShape(18.dp))
+                                .border(1.dp, palette.hairline, RoundedCornerShape(18.dp))
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
                         ) {
-                            // While the book is being read there is nothing to start, so the
-                            // action is not offered: the line below it carries the state and the
-                            // one control that means something, which is stopping it.
-                            if (!ocr.wholeBook) {
-                                Text(
-                                    text = stringResource(R.string.reader_ocr_whole),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.accent,
-                                    modifier = Modifier.clickableText(onWholeBook),
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clickable(enabled = !ocr.wholeBook, onClick = onWholeBook),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconTextPage(palette.ink, 22.dp)
+                                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.reader_ocr_whole),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.ink,
+                                    )
+                                    Text(
+                                        text = if (ocr.wholeBook) {
+                                            stringResource(
+                                                R.string.reader_ocr_whole_running,
+                                                ocr.done,
+                                                ocr.total,
+                                            )
+                                        } else {
+                                            stringResource(
+                                                R.string.reader_ocr_progress,
+                                                ocr.done,
+                                                ocr.total,
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = palette.inkMuted,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
                             }
-                            // It keeps reading after he leaves this screen, so the line says so,
-                            // and stopping it is here rather than hidden behind closing the book.
                             if (ocr.background) {
-                                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Text(
                                         text = stringResource(R.string.reader_ocr_still_reading),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = palette.inkMuted,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
                                         text = stringResource(R.string.reader_ocr_stop),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = palette.accent,
                                         modifier = Modifier.clickableText(onStop),
                                     )
                                 }
                             }
                             if (ocr.done > 0 || ocr.wholeBook) {
-                                Text(
-                                    text = if (ocr.wholeBook) {
-                                        stringResource(R.string.reader_ocr_whole_running, ocr.done, ocr.total)
-                                    } else {
-                                        stringResource(R.string.reader_ocr_progress, ocr.done, ocr.total)
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.inkMuted,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 6.dp)
+                                        .padding(bottom = 12.dp)
                                         .height(2.dp)
                                         .background(palette.hairline),
                                 ) {
                                     if (ocr.total > 0) {
                                         Box(
                                             Modifier
-                                                .fillMaxWidth((ocr.done.toFloat() / ocr.total).coerceIn(0f, 1f))
+                                                .fillMaxWidth(
+                                                    (ocr.done.toFloat() / ocr.total).coerceIn(0f, 1f),
+                                                )
                                                 .fillMaxHeight()
                                                 .background(palette.accent),
                                         )
@@ -918,16 +956,28 @@ internal fun ContentsSheet(
                         }
                     }
                 }
-                itemsIndexed(chapters) { _, chapter ->
-                    Text(
-                        text = chapter.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.ink,
+                itemsIndexed(chapters) { index, chapter ->
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .clickable { onPick(chapter) }
-                            .padding(vertical = 10.dp),
-                    )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = (index + 1).toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(end = 16.dp),
+                        )
+                        Text(
+                            text = chapter.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

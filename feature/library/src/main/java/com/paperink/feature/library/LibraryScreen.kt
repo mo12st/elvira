@@ -2,6 +2,9 @@ package com.paperink.feature.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -101,6 +104,17 @@ fun LibraryScreen(
             onClearSelection = onClearSelection,
             onAddBook = onAddBook,
         )
+
+        // Sort and view always say what they are set to, instead of only appearing when their
+        // menu is open. Tapping the row opens the same choices as before.
+        if (state.books.isNotEmpty() && !state.searchOpen && state.selection.isEmpty() && state.menu == LibraryMenu.NONE) {
+            LibraryControls(
+                sort = state.sort,
+                view = state.view,
+                onSort = { onOpenMenu(LibraryMenu.SORT) },
+                onView = { onOpenMenu(LibraryMenu.VIEW) },
+            )
+        }
 
         if (state.menu == LibraryMenu.SORT) {
             SortRow(current = state.sort, onSort = onSort)
@@ -516,6 +530,92 @@ private fun FilterRow(current: ReadingStatus?, onFilter: (ReadingStatus?) -> Uni
                 ),
             ),
     )
+    }
+}
+
+/** The shelf's two controls, as rows that carry their own current value. */
+@Composable
+private fun LibraryControls(
+    sort: LibrarySort,
+    view: LibraryView,
+    onSort: () -> Unit,
+    onView: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+            .background(tone, RoundedCornerShape(18.dp))
+            .border(1.dp, palette.hairline, RoundedCornerShape(18.dp))
+            .padding(vertical = 4.dp),
+    ) {
+        LibraryControlRow(
+            glyph = { IconList(palette.ink) },
+            title = stringResource(R.string.library_sort),
+            value = stringResource(
+                when (sort) {
+                    LibrarySort.RECENT -> R.string.library_sort_recent
+                    LibrarySort.TITLE -> R.string.library_sort_title
+                    LibrarySort.AUTHOR -> R.string.library_sort_author
+                    LibrarySort.RATING -> R.string.library_sort_rating
+                    LibrarySort.YEAR -> R.string.library_sort_year
+                },
+            ),
+            onClick = onSort,
+        )
+        LibraryControlRow(
+            glyph = { IconGrid(palette.ink) },
+            title = stringResource(R.string.library_view),
+            value = stringResource(
+                when (view) {
+                    LibraryView.GRID -> R.string.library_view_grid
+                    LibraryView.LIST -> R.string.library_view_list
+                    LibraryView.SHELF -> R.string.library_view_shelf
+                },
+            ),
+            onClick = onView,
+        )
+    }
+}
+
+@Composable
+private fun LibraryControlRow(
+    glyph: @Composable () -> Unit,
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        glyph()
+        // The value is its own column, aligned to the label above it, so the pair reads as one.
+        Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), horizontalAlignment = Alignment.Start) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = palette.ink)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Box(
+            Modifier
+                .padding(start = 8.dp, end = 8.dp)
+                .rotate(if (rtl) 90f else -90f),
+        ) {
+            IconChevronDown(tint = palette.inkMuted, size = 14.dp)
+        }
     }
 }
 
