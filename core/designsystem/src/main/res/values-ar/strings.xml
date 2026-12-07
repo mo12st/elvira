@@ -327,4 +327,15 @@
     <string name="reader_define_none">لا تعريف لهذه الكلمة.</string>
     <string name="reader_save_quote">احفظ اقتباسًا</string>
     <string name="reader_quote_saved">محفوظ في الاقتباسات</string>
+
+    <!-- ملاحظاته بكلماته هو، قائمة بذاتها. -->
+    <string name="settings_notes">الملاحظات</string>
+    <string name="settings_notes_count">%1$d ملاحظة</string>
+    <string name="notes_title">الملاحظات</string>
+    <string name="notes_empty">الملاحظات التي تكتبها وأنت تقرأ تُحفظ هنا.</string>
+    <string name="note_new">ملاحظة</string>
+    <string name="note_hint">ما الذي تفكر فيه؟</string>
+    <string name="note_save">احفظ الملاحظة</string>
+    <string name="note_edit">تعديل</string>
+    <string name="reader_note">اكتب ملاحظة</string>
 </resources>

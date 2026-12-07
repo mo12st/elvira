@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import com.paperink.app.BottomBar
 import com.paperink.app.ProfileScreen
 import com.paperink.app.ProfileState
+import com.paperink.app.NoteItem
+import com.paperink.app.NotesScreen
 import com.paperink.app.QuoteItem
 import com.paperink.app.QuotesScreen
 import com.paperink.app.SettingsScreen
@@ -478,6 +480,31 @@ class PaperScreens {
             ),
         )
         shoot("vocabulary") { _ -> VocabularyScreen(words = words, onOpen = {}, onDelete = {}, onBack = {}) }
+    }
+
+
+    /** Notes in his own words, each with the book and the place he wrote it at. */
+    @Test
+    fun notesScreen() {
+        val notes = listOf(
+            NoteItem(
+                id = 1L,
+                bookId = 3L,
+                bookTitle = "Alice's Adventures in Wonderland",
+                text = "The rabbit is late for something and never says what. That is the whole engine of the book.",
+                position = 6,
+                positionKind = "page",
+            ),
+            NoteItem(
+                id = 2L,
+                bookId = null,
+                bookTitle = "",
+                text = "A thought with no book attached.",
+                position = 0,
+                positionKind = "none",
+            ),
+        )
+        shoot("notes") { _ -> NotesScreen(notes = notes, onOpen = {}, onEdit = { _, _ -> }, onDelete = {}, onBack = {}) }
     }
 
     /** The passages he kept, taken word for word from the test EPUB, one of them with his note. */

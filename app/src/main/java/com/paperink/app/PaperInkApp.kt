@@ -83,6 +83,7 @@ private object Routes {
     const val COLLECTION_EDIT = "collection-edit/{collectionId}"
     const val VOCABULARY = "vocabulary"
     const val QUOTES = "quotes"
+    const val NOTES = "notes"
     const val READER = "reader/{bookId}?position={position}"
 
     fun book(id: Long) = "book/$id"
@@ -313,6 +314,8 @@ fun PaperInkApp(container: AppContainer) {
                         .collectAsStateWithLifecycle(initialValue = 0)
                     val quoteCount by container.knowledge.quoteCount()
                         .collectAsStateWithLifecycle(initialValue = 0)
+                    val noteCount by container.notes.count()
+                        .collectAsStateWithLifecycle(initialValue = 0)
                     val pickAvatar = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.GetContent(),
                     ) { uri ->
@@ -363,6 +366,7 @@ fun PaperInkApp(container: AppContainer) {
                             hasAvatar = prefs.avatarPath != null,
                             vocabularyCount = wordCount,
                             quoteCount = quoteCount,
+                            noteCount = noteCount,
                         ),
                         // Only the preference is written here. The root effect above is the one
                         // place that applies a language, and it does it once the choice is
@@ -389,6 +393,7 @@ fun PaperInkApp(container: AppContainer) {
                         onChangePicture = { pickAvatar.launch("image/*") },
                         onOpenVocabulary = { navController.navigate(Routes.VOCABULARY) },
                         onOpenQuotes = { navController.navigate(Routes.QUOTES) },
+                        onOpenNotes = { navController.navigate(Routes.NOTES) },
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -440,6 +445,31 @@ fun PaperInkApp(container: AppContainer) {
                             scope.launch { container.knowledge.updateQuoteNote(quote.id, note) }
                         },
                         onDelete = { quote -> scope.launch { container.knowledge.removeQuote(quote.id) } },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(Routes.NOTES) {
+                    val notes by container.notes.notes()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    NotesScreen(
+                        notes = notes.map {
+                            NoteItem(
+                                id = it.id,
+                                bookId = it.bookId,
+                                bookTitle = it.bookTitle,
+                                text = it.text,
+                                position = it.position,
+                                positionKind = it.positionKind,
+                            )
+                        },
+                        onOpen = { note ->
+                            note.bookId?.let { navController.navigate(Routes.reader(it, note.position)) }
+                        },
+                        onEdit = { note, text ->
+                            scope.launch { container.notes.edit(note.id, text) }
+                        },
+                        onDelete = { note -> scope.launch { container.notes.remove(note.id) } },
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -504,6 +534,7 @@ fun PaperInkApp(container: AppContainer) {
                                     ocrJobs = container.ocrJobs,
                                     knowledge = container.knowledge,
                                     dictionary = container.dictionary,
+                                    notes = container.notes,
                                     startAt = startAt,
                                 )
                             }
@@ -548,6 +579,10 @@ fun PaperInkApp(container: AppContainer) {
                         onRetryTranslation = vm::retryTranslation,
                         onDefine = vm::defineSelection,
                         onSaveQuote = vm::saveQuote,
+                        onOpenNote = vm::openNote,
+                        onNoteDraft = vm::setNoteDraft,
+                        onSaveNote = vm::saveNote,
+                        onCloseNote = vm::closeNote,
                     )
                 }
 

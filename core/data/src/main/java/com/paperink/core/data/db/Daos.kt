@@ -173,3 +173,24 @@ interface KnowledgeDao {
     @Query("DELETE FROM quotes WHERE id = :id")
     suspend fun deleteQuote(id: Long)
 }
+
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<NoteEntity>>
+
+    @Query("SELECT COUNT(*) FROM notes")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT * FROM notes WHERE bookId = :bookId ORDER BY updatedAt DESC")
+    fun observeForBook(bookId: Long): Flow<List<NoteEntity>>
+
+    @Insert
+    suspend fun insert(note: NoteEntity): Long
+
+    @Query("UPDATE notes SET text = :text, updatedAt = :now WHERE id = :id")
+    suspend fun updateText(id: Long, text: String, now: Long)
+
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun delete(id: Long)
+}

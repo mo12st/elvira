@@ -143,3 +143,22 @@ data class QuoteEntity(
     val positionKind: String = VocabularyEntity.POSITION_NONE,
     val createdAt: Long,
 )
+
+/**
+ * A note he wrote, standing on its own.
+ *
+ * It is not a quote: nothing was selected to make it, and the words are his, not the book's. It
+ * belongs to a book and to the place he was reading when he wrote it, so he can find his way back,
+ * but it is not pinned to a passage and does not paint on the page.
+ */
+@Entity(tableName = "notes", indices = [Index("bookId"), Index("updatedAt")])
+data class NoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val bookId: Long? = null,
+    val bookTitle: String = "",
+    val text: String,
+    val position: Int = 0,
+    val positionKind: String = VocabularyEntity.POSITION_NONE,
+    val createdAt: Long,
+    val updatedAt: Long,
+)

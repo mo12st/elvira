@@ -3,6 +3,7 @@ package com.paperink.core.data.db
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -72,6 +73,18 @@ class MigrationTest {
                 ),
             )
             assertTrue(quoteId > 0L)
+
+            val noteId = db.noteDao().insert(
+                NoteEntity(
+                    text = "a note he wrote",
+                    bookId = 1L,
+                    bookTitle = "Kept Book",
+                    createdAt = 3L,
+                    updatedAt = 3L,
+                ),
+            )
+            assertTrue(noteId > 0L)
+            assertEquals(1, db.noteDao().observeAll().first().size)
         } finally {
             db.close()
         }

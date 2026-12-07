@@ -15,6 +15,7 @@ import com.paperink.core.data.ocr.TessData
 import com.paperink.core.data.reader.BookFiles
 import com.paperink.core.data.online.Wiktionary
 import com.paperink.core.data.repo.KnowledgeRepository
+import com.paperink.core.data.repo.NoteRepository
 import com.paperink.core.data.translate.TranslationService
 import com.paperink.core.data.prefs.AppPreferences
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +37,9 @@ class AppContainer(context: Context) {
 
     /** The words he looked up and the passages he kept: his own reading, kept on this phone. */
     val knowledge = KnowledgeRepository(database.knowledgeDao())
+
+    /** Notes he writes himself, apart from the passages he keeps. */
+    val notes = NoteRepository(database.noteDao())
 
     /** The dictionary. The only thing it is ever given is one word. */
     val dictionary = Wiktionary()

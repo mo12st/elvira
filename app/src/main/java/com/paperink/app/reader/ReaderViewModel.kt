@@ -20,6 +20,7 @@ import com.paperink.core.data.reader.TextDecoder
 import com.paperink.core.data.online.Definition
 import com.paperink.core.data.online.Wiktionary
 import com.paperink.core.data.repo.KnowledgeRepository
+import com.paperink.core.data.repo.NoteRepository
 import com.paperink.core.data.db.VocabularyEntity
 import com.paperink.core.data.translate.LookupRules
 import com.paperink.core.data.translate.TranslationOutcome
@@ -115,6 +116,10 @@ data class ReaderState(
     val reflow: List<String>? = null,
     /** True when he is reading the text of the page rather than looking at the scan. */
     val textView: Boolean = false,
+    /** True while he is writing a note of his own about this book. */
+    val writingNote: Boolean = false,
+    /** What he has written so far. */
+    val noteDraft: String = "",
     /** The passages he kept from this book, painted where they belong. */
     val keptQuotes: List<QuoteHighlights.Kept> = emptyList(),
     /** A place the reading surface should scroll to, and a counter so asking twice works. */
@@ -141,6 +146,7 @@ class ReaderViewModel(
     private val ocrJobs: com.paperink.core.data.ocr.OcrJobs,
     private val knowledge: KnowledgeRepository? = null,
     private val dictionary: Wiktionary? = null,
+    private val notes: NoteRepository? = null,
     /** A place to open at, when he came here from a word or a quote he kept. */
     private val startAt: Int? = null,
 ) : ViewModel() {
@@ -438,6 +444,45 @@ class ReaderViewModel(
             }
             if (senses.isNotEmpty()) {
                 recordLookup(word, language, senses.first().meaning)
+            }
+        }
+    }
+
+    /** Opens the note he is about to write about this place in the book. */
+    fun openNote() {
+        _state.update { it.copy(writingNote = true, noteDraft = "") }
+    }
+
+    fun setNoteDraft(text: String) {
+        _state.update { it.copy(noteDraft = text) }
+    }
+
+    fun closeNote() {
+        _state.update { it.copy(writingNote = false, noteDraft = "") }
+    }
+
+    /** Writes the note down. An empty note is not stored, and closes without leaving a row. */
+    fun saveNote() {
+        val repo = notes ?: return
+        val state = _state.value
+        val text = state.noteDraft
+        val kind = if (state.content is ReaderContent.Pdf) {
+            VocabularyEntity.POSITION_PAGE
+        } else {
+            VocabularyEntity.POSITION_OFFSET
+        }
+        val position = currentPosition()
+        val title = state.bookTitle
+        _state.update { it.copy(writingNote = false, noteDraft = "") }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                repo.add(
+                    text = text,
+                    bookId = bookId,
+                    bookTitle = title,
+                    position = position,
+                    positionKind = kind,
+                )
             }
         }
     }

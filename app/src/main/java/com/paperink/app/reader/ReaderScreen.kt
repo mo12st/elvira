@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -90,6 +91,7 @@ import com.paperink.core.designsystem.component.IconList
 import com.paperink.core.designsystem.component.IconRotate
 import com.paperink.core.designsystem.component.IconSun
 import com.paperink.core.designsystem.component.IconToMark
+import com.paperink.core.designsystem.component.IconNote
 import com.paperink.core.designsystem.component.IconTextPage
 import com.paperink.core.data.reader.QuoteHighlights
 import com.paperink.core.data.translate.LookupRules
@@ -130,6 +132,10 @@ fun ReaderScreen(
     onRetryTranslation: (Boolean) -> Unit = {},
     onDefine: () -> Unit = {},
     onSaveQuote: () -> Unit = {},
+    onOpenNote: () -> Unit = {},
+    onNoteDraft: (String) -> Unit = {},
+    onSaveNote: () -> Unit = {},
+    onCloseNote: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
     var showContents by remember { mutableStateOf(false) }
@@ -220,6 +226,7 @@ fun ReaderScreen(
                     onTextView = { onTextView(!state.textView) },
                     onOrientation = onOrientation,
                     onBrightness = onBrightness,
+                    onNote = onOpenNote,
                 )
             }
 
@@ -372,6 +379,15 @@ fun ReaderScreen(
                     )
                 }
 
+                if (state.writingNote) {
+                    NoteComposer(
+                        draft = state.noteDraft,
+                        onDraft = onNoteDraft,
+                        onSave = onSaveNote,
+                        onClose = onCloseNote,
+                    )
+                }
+
                 if (state.translation != null) {
                     TranslationSheet(
                         state = state.translation,
@@ -414,6 +430,7 @@ private fun ReaderTopBar(
     onTextView: () -> Unit,
     onOrientation: () -> Unit,
     onBrightness: () -> Unit,
+    onNote: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
     val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
@@ -464,6 +481,9 @@ private fun ReaderTopBar(
                 ),
                 onClick = onMark,
             ) { tint -> IconBookmark(tint, filled = atMark) }
+            ReaderTool(label = stringResource(R.string.reader_note), onClick = onNote) { tint ->
+                IconNote(tint)
+            }
             if (hasMark && !atMark) {
                 ReaderTool(label = stringResource(R.string.reader_mark_go), onClick = onGoToMark) { tint ->
                     IconToMark(tint)
@@ -796,6 +816,10 @@ internal fun TranslationSheet(
     onRetry: (Boolean) -> Unit,
     onDefine: () -> Unit = {},
     onSaveQuote: () -> Unit = {},
+    onOpenNote: () -> Unit = {},
+    onNoteDraft: (String) -> Unit = {},
+    onSaveNote: () -> Unit = {},
+    onCloseNote: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
     Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.97f))) {
@@ -949,6 +973,59 @@ internal fun TranslationSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+
+/**
+ * Writing a note of his own about the place he is reading.
+ *
+ * Nothing is selected to open this and nothing is quoted by it: the words are his. An empty note
+ * is not stored, and the button says what it will do rather than leaving him guessing.
+ */
+@Composable
+private fun NoteComposer(
+    draft: String,
+    onDraft: (String) -> Unit,
+    onSave: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    Box(
+        Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.97f))
+            .padding(20.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.note_new),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.reader_translate_close),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.accent,
+                    modifier = Modifier.clickableText(onClose),
+                )
+            }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = onDraft,
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                minLines = 4,
+                placeholder = { Text(stringResource(R.string.note_hint), color = palette.inkMuted) },
+            )
+            Text(
+                text = stringResource(R.string.note_save),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (draft.isBlank()) palette.inkMuted else palette.accent,
+                modifier = Modifier.padding(top = 16.dp)
+                    .clickableText { if (draft.isNotBlank()) onSave() },
+            )
         }
     }
 }

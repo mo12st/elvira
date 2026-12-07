@@ -1,5 +1,16 @@
 # Release notes
 
+## Unreleased (0.7.10)
+
+- **Kept quotes paint on the page.** Reopening a book finds each kept quote by its own words at
+  the place it was kept and tints it; when the text no longer matches, nothing is painted and
+  nothing is guessed.
+- **Free-standing notes.** A note written from the reader's pencil or from settings is listed
+  with its date and can be opened and edited. The database gains a third table; a library from
+  0.7.8 still opens, and the migration is tested against a real 0.7.8 file.
+- **The README describes 0.7.9** instead of 0.7.8, for a private repository rather than for a
+  stranger who found it.
+
 ## v0.7.9, 8 December 2026
 
 The knowledge layer: the dictionary, the words he keeps and the passages he keeps.

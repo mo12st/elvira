@@ -481,3 +481,35 @@ fun IconTextPage(tint: Color, size: Dp = 22.dp) {
         }
     }
 }
+
+/**
+ * A pencil: the mark for writing something of his own.
+ *
+ * It is deliberately not the page glyph the text view uses. Two tools that look the same are two
+ * tools he cannot tell apart.
+ */
+@Composable
+fun IconNote(tint: Color, size: Dp = 22.dp) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val s = strokeFor(w, h)
+        // The barrel.
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.34f, h * 0.68f),
+            end = Offset(w * 0.76f, h * 0.26f),
+            strokeWidth = s.width * 1.8f,
+            cap = StrokeCap.Round,
+        )
+        // The nib, filled, so the end reads as a point rather than a cut line.
+        val nib = Path().apply {
+            moveTo(w * 0.20f, h * 0.82f)
+            lineTo(w * 0.38f, h * 0.74f)
+            lineTo(w * 0.26f, h * 0.62f)
+            close()
+        }
+        drawPath(nib, tint)
+    }
+}
+

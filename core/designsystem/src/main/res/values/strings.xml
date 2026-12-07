@@ -319,4 +319,15 @@
     <string name="reader_define_none">No definition found.</string>
     <string name="reader_save_quote">Save as a quote</string>
     <string name="reader_quote_saved">Saved to quotes</string>
+
+    <!-- Notes: his own words, standing on their own. -->
+    <string name="settings_notes">Notes</string>
+    <string name="settings_notes_count">%1$d written</string>
+    <string name="notes_title">Notes</string>
+    <string name="notes_empty">Notes you write while reading land here.</string>
+    <string name="note_new">A note</string>
+    <string name="note_hint">What are you thinking?</string>
+    <string name="note_save">Keep the note</string>
+    <string name="note_edit">Edit</string>
+    <string name="reader_note">Write a note</string>
 </resources>

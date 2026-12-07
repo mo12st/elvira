@@ -15,8 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         OcrPageEntity::class,
         VocabularyEntity::class,
         QuoteEntity::class,
+        NoteEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class PaperDatabase : RoomDatabase() {
@@ -24,6 +25,7 @@ abstract class PaperDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
     abstract fun ocrDao(): OcrDao
     abstract fun knowledgeDao(): KnowledgeDao
+    abstract fun noteDao(): NoteDao
 
     companion object {
         /** Adds the cover path and the record of where a book's metadata came from. */
@@ -139,6 +141,21 @@ abstract class PaperDatabase : RoomDatabase() {
             }
         }
 
+        /** Notes that stand on their own, apart from the passages he kept. */
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS notes (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "bookId INTEGER, bookTitle TEXT NOT NULL, text TEXT NOT NULL, " +
+                        "position INTEGER NOT NULL, positionKind TEXT NOT NULL, " +
+                        "createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_bookId ON notes(bookId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_updatedAt ON notes(updatedAt)")
+            }
+        }
+
         /** Title, author, year and the description the sample shelf carried. */
         private val SEEDED_BOOKS: List<Array<Any>> = listOf(
             arrayOf<Any>(
@@ -179,7 +196,7 @@ abstract class PaperDatabase : RoomDatabase() {
 
         fun build(context: Context): PaperDatabase =
             Room.databaseBuilder(context, PaperDatabase::class.java, "paper-ink.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

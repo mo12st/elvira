@@ -45,6 +45,16 @@ data class VocabularyItem(
     val lookups: Int,
 )
 
+/** One note he wrote, as the list needs it. */
+data class NoteItem(
+    val id: Long,
+    val bookId: Long?,
+    val bookTitle: String,
+    val text: String,
+    val position: Int,
+    val positionKind: String,
+)
+
 /** One passage he kept, as the list needs it. */
 data class QuoteItem(
     val id: Long,
@@ -241,6 +251,106 @@ fun QuotesScreen(
             confirmButton = {
                 TextButton(onClick = {
                     onNote(target, draft)
+                    editing = null
+                }) { Text(stringResource(R.string.quote_note_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = null }) {
+                    Text(stringResource(R.string.reader_translate_close))
+                }
+            },
+        )
+    }
+}
+
+
+/**
+ * The notes he wrote, in his own words.
+ *
+ * A note is not a quote: nothing was selected to make it and nothing of the book's is copied into
+ * it. Each one keeps the book and the place he was reading, so the row opens the book there.
+ */
+@Composable
+fun NotesScreen(
+    notes: List<NoteItem>,
+    onOpen: (NoteItem) -> Unit,
+    onEdit: (NoteItem, String) -> Unit,
+    onDelete: (NoteItem) -> Unit,
+    onBack: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    var editing by remember { mutableStateOf<NoteItem?>(null) }
+    var draft by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(palette.background)) {
+        KnowledgeHeader(title = stringResource(R.string.notes_title), onBack = onBack)
+        if (notes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.notes_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            )
+        } else {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                items(notes, key = { it.id }) { note ->
+                    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
+                    Column(
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp).background(tone)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                    ) {
+                        Text(
+                            text = note.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.ink,
+                            modifier = Modifier.clickable { onOpen(note) },
+                        )
+                        if (note.bookTitle.isNotBlank()) {
+                            Text(
+                                text = placeLine(note.bookTitle, note.position, note.positionKind),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkMuted,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                        Row(Modifier.padding(top = 10.dp)) {
+                            Text(
+                                text = stringResource(R.string.note_edit),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.accent,
+                                modifier = Modifier.clickable {
+                                    editing = note
+                                    draft = note.text
+                                }.padding(end = 20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.knowledge_delete),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.inkMuted,
+                                modifier = Modifier.clickable { onDelete(note) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val target = editing
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(stringResource(R.string.note_edit), color = palette.ink) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    minLines = 3,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onEdit(target, draft)
                     editing = null
                 }) { Text(stringResource(R.string.quote_note_save)) }
             },

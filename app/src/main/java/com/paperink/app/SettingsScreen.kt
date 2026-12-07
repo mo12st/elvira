@@ -44,6 +44,7 @@ import com.paperink.core.designsystem.component.IconBookmark
 import com.paperink.core.designsystem.component.IconBooks
 import com.paperink.core.designsystem.component.IconCheck
 import com.paperink.core.designsystem.component.IconChevronDown
+import com.paperink.core.designsystem.component.IconNote
 import com.paperink.core.designsystem.component.IconPerson
 import com.paperink.core.designsystem.component.IconSun
 import com.paperink.core.designsystem.component.IconTextPage
@@ -63,6 +64,7 @@ data class SettingsState(
     /** How many words he has looked up, and how many passages he has kept. */
     val vocabularyCount: Int = 0,
     val quoteCount: Int = 0,
+    val noteCount: Int = 0,
 )
 
 /** Which picker is open. One at a time, because only one can be on screen. */
@@ -88,6 +90,7 @@ fun SettingsScreen(
     onChangePicture: () -> Unit,
     onOpenVocabulary: () -> Unit = {},
     onOpenQuotes: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = PaperTheme.palette
@@ -186,6 +189,12 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_quotes),
                     value = stringResource(R.string.settings_quotes_count, state.quoteCount),
                     onClick = onOpenQuotes,
+                )
+                SettingRow(
+                    glyph = { IconNote(palette.ink, 22.dp) },
+                    title = stringResource(R.string.settings_notes),
+                    value = stringResource(R.string.settings_notes_count, state.noteCount),
+                    onClick = onOpenNotes,
                 )
             }
 
