@@ -22,6 +22,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     // OCR for scanned PDFs: the TessBaseAPI wrapper plus the native Tesseract and Leptonica.
     implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.8.0")
     // Real text and inline images out of a born-digital PDF: Android's PdfRenderer has no text.
@@ -35,4 +36,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // A real org.json on the JVM: the parser tests run the same code Android runs.
     testImplementation("org.json:json:20240303")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("androidx.test:core:1.5.0")
+    testImplementation("androidx.work:work-testing:2.9.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }

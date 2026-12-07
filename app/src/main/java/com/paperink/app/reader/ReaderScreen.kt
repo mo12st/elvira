@@ -58,6 +58,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -108,6 +112,7 @@ fun ReaderScreen(
     onPageChanged: (Int) -> Unit,
     onRetry: () -> Unit = {},
     onOcrWholeBook: () -> Unit = {},
+    onStopOcr: () -> Unit = {},
     onOrientation: () -> Unit = {},
     onMark: () -> Unit = {},
     onGoToMark: () -> Unit = {},
@@ -294,7 +299,11 @@ fun ReaderScreen(
                         if (state.textView && paragraphs != null) {
                             // The page's own text, set the way the book is set. The page number
                             // does not move: the place is the page, in either view.
-                            ReflowPages(paragraphs = paragraphs, fontScale = state.fontScale)
+                            ReflowPages(
+                                paragraphs = paragraphs,
+                                fontScale = state.fontScale,
+                                onTranslate = onTranslate,
+                            )
                         } else {
                             PdfPages(
                                 file = content.file,
@@ -308,6 +317,7 @@ fun ReaderScreen(
                                 onClose = { showContents = false },
                                 ocr = state.ocr,
                                 onWholeBook = onOcrWholeBook,
+                                onStop = onStopOcr,
                             )
                         }
                     }
@@ -816,6 +826,7 @@ internal fun ContentsSheet(
     onClose: () -> Unit,
     ocr: OcrProgress? = null,
     onWholeBook: () -> Unit = {},
+    onStop: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
     Box(
@@ -847,12 +858,35 @@ internal fun ContentsSheet(
                                 .fillMaxWidth()
                                 .padding(vertical = 10.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.reader_ocr_whole),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (ocr.wholeBook) palette.inkMuted else palette.accent,
-                                modifier = Modifier.clickableText(onWholeBook),
-                            )
+                            // While the book is being read there is nothing to start, so the
+                            // action is not offered: the line below it carries the state and the
+                            // one control that means something, which is stopping it.
+                            if (!ocr.wholeBook) {
+                                Text(
+                                    text = stringResource(R.string.reader_ocr_whole),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = palette.accent,
+                                    modifier = Modifier.clickableText(onWholeBook),
+                                )
+                            }
+                            // It keeps reading after he leaves this screen, so the line says so,
+                            // and stopping it is here rather than hidden behind closing the book.
+                            if (ocr.background) {
+                                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.reader_ocr_still_reading),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.inkMuted,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.reader_ocr_stop),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.accent,
+                                        modifier = Modifier.clickableText(onStop),
+                                    )
+                                }
+                            }
                             if (ocr.done > 0 || ocr.wholeBook) {
                                 Text(
                                     text = if (ocr.wholeBook) {
@@ -924,17 +958,51 @@ private fun TextPages(
  * after another. Nothing here knows about pages; the page is what the counter says.
  */
 @Composable
-private fun ReflowPages(paragraphs: List<String>, fontScale: String) {
+private fun ReflowPages(
+    paragraphs: List<String>,
+    fontScale: String,
+    onTranslate: (String) -> Unit,
+) {
     val palette = PaperTheme.palette
+    // What he has picked: which paragraph, and which characters in it. Holding a word picks it;
+    // tapping another word in the same paragraph widens the choice to the phrase between them.
+    // Only this range is ever translated, so only this range could ever leave the phone.
+    var picked by remember(paragraphs) { mutableStateOf<Pair<Int, IntRange>?>(null) }
+    val highlight = palette.accent.copy(alpha = 0.16f)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 64.dp),
     ) {
-        itemsIndexed(paragraphs) { _, paragraph ->
+        itemsIndexed(paragraphs) { index, paragraph ->
+            val selected = picked?.takeIf { it.first == index }?.second
             ParagraphView(
                 paragraph = Paragraph(text = paragraph, heading = false, start = 0),
                 fontScale = fontScale,
                 color = palette.ink,
+                selected = selected,
+                highlight = highlight,
+                onWordAt = { offset ->
+                    val word = TextSelection.wordAt(paragraph, offset)
+                    if (word != null) {
+                        val current = picked
+                        val range = if (current != null && current.first == index) {
+                            TextSelection.joined(current.second, word)
+                        } else {
+                            word
+                        }
+                        picked = index to range
+                        onTranslate(TextSelection.slice(paragraph, range))
+                    }
+                },
+                onTapAt = { offset ->
+                    val current = picked
+                    val word = TextSelection.wordAt(paragraph, offset)
+                    if (current != null && current.first == index && word != null) {
+                        val range = TextSelection.joined(current.second, word)
+                        picked = index to range
+                        onTranslate(TextSelection.slice(paragraph, range))
+                    }
+                },
             )
         }
     }
@@ -969,6 +1037,10 @@ private fun ParagraphView(
     paragraph: Paragraph,
     fontScale: String,
     color: androidx.compose.ui.graphics.Color,
+    selected: IntRange? = null,
+    highlight: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Transparent,
+    onWordAt: ((Int) -> Unit)? = null,
+    onTapAt: ((Int) -> Unit)? = null,
     onLongPress: () -> Unit = {},
 ) {
     val arabic = isMostlyArabic(paragraph.text)
@@ -983,12 +1055,40 @@ private fun ParagraphView(
         textAlign = TextAlign.Start,
         textDirection = TextDirection.Content,
     )
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val shown = remember(paragraph.text, selected) {
+        val range = selected
+        if (range == null || range.first < 0 || range.last >= paragraph.text.length) {
+            AnnotatedString(paragraph.text)
+        } else {
+            buildAnnotatedString {
+                append(paragraph.text)
+                addStyle(SpanStyle(background = highlight), range.first, range.last + 1)
+            }
+        }
+    }
     Text(
-        text = paragraph.text,
+        text = shown,
         style = style,
+        onTextLayout = { layout = it },
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = {}, onLongClick = onLongPress)
+            .pointerInput(paragraph.text) {
+                detectTapGestures(
+                    onTap = { position ->
+                        val at = onTapAt
+                        if (at != null) layout?.let { at(it.getOffsetForPosition(position)) }
+                    },
+                    onLongPress = { position ->
+                        val at = onWordAt
+                        if (at == null) {
+                            onLongPress()
+                        } else {
+                            layout?.let { at(it.getOffsetForPosition(position)) }
+                        }
+                    },
+                )
+            }
             .padding(top = if (paragraph.heading) 26.dp else 18.dp),
     )
 }

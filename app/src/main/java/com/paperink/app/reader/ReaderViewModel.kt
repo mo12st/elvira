@@ -112,6 +112,7 @@ class ReaderViewModel(
     private val ocrDao: OcrDao,
     private val tessData: TessData,
     private val translator: TranslationService,
+    private val ocrJobs: com.paperink.core.data.ocr.OcrJobs,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ReaderState())
@@ -122,6 +123,9 @@ class ReaderViewModel(
 
     /** The read of the current page's text, so a fast page turn does not keep an old answer. */
     private var reflowJob: Job? = null
+
+    /** Watches the background reading of this book. */
+    private var jobObserver: Job? = null
 
     private var lastSaved: Int? = null
     private var pending: Int? = null
@@ -222,6 +226,30 @@ class ReaderViewModel(
         }
         startOcr(file, pages, page)
         loadReflow(page)
+        observeWholeBookJob()
+    }
+
+    /** The job's own progress, so the screen can say it is still reading the book. */
+    private fun observeWholeBookJob() {
+        jobObserver?.cancel()
+        jobObserver = viewModelScope.launch {
+            ocrJobs.observe(bookId).collect { job ->
+                val active = job.enqueued || job.running
+                // The pages on disk are the honest count, whichever reader put them there.
+                val stored = ocrDao.count(bookId)
+                _state.update { state ->
+                    state.copy(
+                        ocr = state.ocr.copy(
+                            wholeBook = active,
+                            background = active,
+                            running = state.ocr.running || job.running,
+                            done = maxOf(state.ocr.done, stored),
+                            total = if (job.total > 0) job.total else state.ocr.total,
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -239,7 +267,21 @@ class ReaderViewModel(
         )
         ocr = pipeline
         viewModelScope.launch {
-            pipeline.progress.collect { progress -> _state.update { it.copy(ocr = progress) } }
+            // The job, not this screen, owns the whole-book flag: a page read here must not
+            // wipe out the line that says the book is still being read in the background.
+            pipeline.progress.collect { progress ->
+                _state.update {
+                    it.copy(
+                        ocr = progress.copy(
+                            wholeBook = it.ocr.wholeBook,
+                            background = it.ocr.background,
+                            // Pages already read stay read: the count never goes backwards when
+                            // the other reader has got further than this screen's own pipeline.
+                            done = maxOf(progress.done, it.ocr.done),
+                        ),
+                    )
+                }
+            }
         }
         viewModelScope.launch {
             val identity = withContext(Dispatchers.Default) { pipeline.readIdentity(3) }
@@ -372,8 +414,22 @@ class ReaderViewModel(
     }
 
     /** Reads every page of the book. Only runs when he presses it. */
+    /**
+     * Reading the whole book is a job, not a screen: it keeps going when he leaves the reader,
+     * when the app goes to the background, and after a reboot. Asking twice does not start a
+     * second one, and opening the book again does not stop it.
+     */
     fun ocrWholeBook() {
-        ocr?.startWholeBook()
+        val pdf = _state.value.content as? ReaderContent.Pdf ?: return
+        ocrJobs.enqueue(bookId, pdf.file, pdf.pages)
+    }
+
+    /** Stops the background job. Pages already read stay read. */
+    fun stopWholeBookOcr() {
+        ocrJobs.cancel(bookId)
+        _state.update {
+            it.copy(ocr = it.ocr.copy(wholeBook = false, background = false))
+        }
     }
 
     /** Reading stops when the app is not in front of him. */

@@ -64,6 +64,9 @@ class AppContainer(context: Context) {
     val ocrDao = database.ocrDao()
     val tessData = TessData(appContext)
 
+    /** Reading a whole book in the background: started, watched and stopped here. */
+    val ocrJobs = com.paperink.core.data.ocr.OcrJobs(appContext)
+
     /** Settings' "scan now" raises this and the Library picks it up, so the button really scans. */
     val scanRequest = kotlinx.coroutines.flow.MutableStateFlow(false)
 }

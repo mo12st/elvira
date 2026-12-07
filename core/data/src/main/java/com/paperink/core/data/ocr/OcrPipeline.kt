@@ -30,7 +30,10 @@ data class OcrProgress(
     val failed: Int = 0,
     val queued: Int = 0,
     val running: Boolean = false,
+    /** True while a whole-book job is reading this book; the job owns it, not this pipeline. */
     val wholeBook: Boolean = false,
+    /** True while a background job, not this screen, is the thing reading the book. */
+    val background: Boolean = false,
 )
 
 /**
@@ -105,16 +108,6 @@ class OcrPipeline(
         }
     }
 
-    /** Reads the whole book. Only ever called from a control he presses. */
-    fun startWholeBook() {
-        if (closed) return
-        scope.launch {
-            _progress.value = _progress.value.copy(wholeBook = true)
-            for (index in 0 until pageCount) enqueue(index)
-            pump()
-        }
-    }
-
     fun setForeground(value: Boolean) {
         foreground.value = value
     }
@@ -183,44 +176,25 @@ class OcrPipeline(
         null
     }
 
-    private suspend fun readPage(engine: PageOcrEngine, page: Int) {
-        val already = withContext(Dispatchers.IO) { dao.get(bookId, page) }
-        if (already != null) return
-        var result = attempt(engine, page, defaultDpi)
-        var usedDpi = defaultDpi
-        if (result == null || !OcrSanity.acceptable(result.text)) {
-            val retry = attempt(engine, page, retryDpi)
-            if (retry != null && (result == null || retry.text.length > result.text.length)) {
-                result = retry
-                usedDpi = retryDpi
-            }
-        }
-        if (result == null) {
+    /**
+     * One page, through the same reader the background job uses. There is one definition of what
+     * reading a page means, and this is not a second one.
+     */
+    private suspend fun readPage(engine: OcrEngine, page: Int) {
+        val row = OcrPageReader.read(
+            bookId = bookId,
+            page = page,
+            dao = dao,
+            engine = engine,
+            renderer = renderer,
+            defaultDpi = defaultDpi,
+            retryDpi = retryDpi,
+        )
+        if (row == null) {
             _progress.value = _progress.value.copy(failed = _progress.value.failed + 1)
-            return
+        } else {
+            _progress.value = _progress.value.copy(done = _progress.value.done + 1)
         }
-        val read = result
-        withContext(Dispatchers.IO) {
-            dao.insert(
-                OcrPageEntity(
-                    bookId = bookId,
-                    pageIndex = page,
-                    text = read.text,
-                    confidence = read.confidence,
-                    dpi = usedDpi,
-                    createdAt = System.currentTimeMillis(),
-                    layout = read.layout,
-                ),
-            )
-        }
-        _progress.value = _progress.value.copy(done = _progress.value.done + 1)
-    }
-
-    private suspend fun attempt(engine: PageOcrEngine, page: Int, dpi: Int): OcrPageText? {
-        val bitmap = runCatching { renderer.render(page, dpi) }.getOrNull() ?: return null
-        val result = withContext(Dispatchers.Default) { engine.read(bitmap) }
-        runCatching { bitmap.recycle() }
-        return result
     }
 
     private fun texts(wanted: List<Int>, rows: List<OcrPageEntity>): List<String> {

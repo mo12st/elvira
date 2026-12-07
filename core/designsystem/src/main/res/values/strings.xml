@@ -263,6 +263,8 @@
     <string name="reader_brightness_bright">Brightness: bright</string>
     <string name="reader_contents">Contents</string>
     <string name="reader_contents_close">Close</string>
+    <string name="reader_ocr_still_reading">Still reading this book</string>
+    <string name="reader_ocr_stop">Stop</string>
     <string name="reader_view_text">Read this page as text</string>
     <string name="reader_view_scan">Show the page as scanned</string>
     <string name="reader_translate">Translate</string>

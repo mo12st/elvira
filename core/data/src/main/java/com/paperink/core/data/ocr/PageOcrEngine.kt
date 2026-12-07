@@ -21,7 +21,12 @@ data class OcrPageText(
  * belongs to one worker and is used from that worker only. Loading the model is the slow part, so
  * an instance is kept for as long as its worker lives.
  */
-class PageOcrEngine(private val dataDir: File, private val language: String = "ara") {
+/** What a page reader has to be able to do, so the pipeline can be tested without Tesseract. */
+fun interface OcrEngine {
+    fun read(bitmap: Bitmap): OcrPageText?
+}
+
+class PageOcrEngine(private val dataDir: File, private val language: String = "ara") : OcrEngine {
 
     private var api: TessBaseAPI? = null
 
@@ -41,7 +46,7 @@ class PageOcrEngine(private val dataDir: File, private val language: String = "a
     }
 
     /** Reads one page image. Returns null when the model is not loaded or the read threw. */
-    fun read(bitmap: Bitmap): OcrPageText? {
+    override fun read(bitmap: Bitmap): OcrPageText? {
         val engine = api ?: return null
         return runCatching {
             engine.setImage(bitmap)

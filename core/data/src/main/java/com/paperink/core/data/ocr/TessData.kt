@@ -10,7 +10,7 @@ import java.io.File
  * as it is. A copy that is present but the wrong size (an interrupted write from an earlier run)
  * is thrown away and written again.
  */
-class TessData(context: Context) {
+open class TessData(context: Context) {
 
     private val appContext = context.applicationContext
     private val lock = Any()

@@ -422,7 +422,7 @@ fun PaperInkApp(container: AppContainer) {
                     val vm: ReaderViewModel = viewModel(
                         factory = viewModelFactory {
                             initializer {
-                                ReaderViewModel(bookId, container.books, container.bookFiles, container.preferences, container.ocrDao, container.tessData, container.translator)
+                                ReaderViewModel(bookId, container.books, container.bookFiles, container.preferences, container.ocrDao, container.tessData, container.translator, container.ocrJobs)
                             }
                         },
                     )
@@ -453,6 +453,7 @@ fun PaperInkApp(container: AppContainer) {
                         onTextView = vm::setTextView,
                         onRetry = vm::load,
                         onOcrWholeBook = vm::ocrWholeBook,
+                        onStopOcr = vm::stopWholeBookOcr,
                         onOrientation = vm::cycleOrientation,
                         onMark = vm::toggleMark,
                         onGoToMark = vm::goToMark,

@@ -271,6 +271,8 @@
     <string name="reader_brightness_bright">السطوع: ساطع</string>
     <string name="reader_contents">المحتويات</string>
     <string name="reader_contents_close">إغلاق</string>
+    <string name="reader_ocr_still_reading">لسه بيقرا الكتاب ده</string>
+    <string name="reader_ocr_stop">وقّف</string>
     <string name="reader_view_text">اقرأ الصفحة نص</string>
     <string name="reader_view_scan">ورّيني الصفحة زي ما اتصوّرت</string>
     <string name="reader_translate">ترجمة</string>
