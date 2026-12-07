@@ -16,6 +16,11 @@ import com.paperink.core.data.reader.ReaderDocument
 import com.paperink.core.data.reader.ReadingPositionRules
 import com.paperink.core.data.reflow.ReflowPage
 import com.paperink.core.data.reader.TextDecoder
+import com.paperink.core.data.online.Definition
+import com.paperink.core.data.online.Wiktionary
+import com.paperink.core.data.repo.KnowledgeRepository
+import com.paperink.core.data.db.VocabularyEntity
+import com.paperink.core.data.translate.LookupRules
 import com.paperink.core.data.translate.TranslationOutcome
 import com.paperink.core.data.translate.TranslationService
 import com.paperink.core.data.repo.BookRepository
@@ -36,12 +41,27 @@ enum class ReaderProblem { NOT_FOUND, NO_FILE, UNREADABLE, TOO_LARGE, EMPTY, UNS
 /** Why a translation did not produce a result. Each one has its own line on screen. */
 enum class TranslationProblem { NO_TEXT, SAME_LANGUAGE, FAILED, NEEDS_WIFI }
 
-/** The translation sheet's state: what was asked, and what came back. */
+/**
+ * The lookup sheet's state: what he selected, what came back, and what he decided to keep.
+ *
+ * [original] is the selection and nothing else: it is the only text this sheet ever holds, so it
+ * is the only text that could ever be sent anywhere.
+ */
 data class TranslationState(
     val original: String = "",
     val result: String? = null,
     val busy: Boolean = false,
     val problem: TranslationProblem? = null,
+    /** The word's meanings from the dictionary, when he asked for them. */
+    val definitions: List<Definition> = emptyList(),
+    /** True while the dictionary is being asked. */
+    val defining: Boolean = false,
+    /** True when the selection is not one word, so no dictionary request was made at all. */
+    val notAWord: Boolean = false,
+    /** True when the dictionary could not be reached or had nothing for this word. */
+    val dictionaryEmpty: Boolean = false,
+    /** True once this passage is in his quotes. */
+    val quoteSaved: Boolean = false,
 )
 
 /** What the reader is showing. */
@@ -65,6 +85,9 @@ sealed interface ReaderContent {
 
 data class ReaderState(
     val content: ReaderContent = ReaderContent.Loading,
+    /** The book's own title and author, for the vocabulary and the quotes that come out of it. */
+    val bookTitle: String = "",
+    val bookAuthor: String = "",
     val fontScale: String = "default",
     /** The page a PDF reader is on now, kept here so the same save path covers both formats. */
     val page: Int = 0,
@@ -113,6 +136,10 @@ class ReaderViewModel(
     private val tessData: TessData,
     private val translator: TranslationService,
     private val ocrJobs: com.paperink.core.data.ocr.OcrJobs,
+    private val knowledge: KnowledgeRepository? = null,
+    private val dictionary: Wiktionary? = null,
+    /** A place to open at, when he came here from a word or a quote he kept. */
+    private val startAt: Int? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ReaderState())
@@ -163,11 +190,12 @@ class ReaderViewModel(
             }
             lastSaved = book.readOffset
             val mark = book.bookmarkOffset.takeIf { it > 0 }
-            _state.update { it.copy(mark = mark) }
+            _state.update { it.copy(mark = mark, bookTitle = book.title, bookAuthor = book.author) }
+            val start = startAt ?: book.readOffset
             when (extension) {
-                "txt" -> openText(book.title, local, book.readOffset)
-                "epub" -> openEpub(book.title, local, book.readOffset)
-                "pdf" -> openPdf(book.title, local, book.readOffset)
+                "txt" -> openText(book.title, local, start)
+                "epub" -> openEpub(book.title, local, start)
+                "pdf" -> openPdf(book.title, local, start)
                 else -> fail(ReaderProblem.UNSUPPORTED)
             }
         }
@@ -348,6 +376,104 @@ class ReaderViewModel(
         runTranslation(original, allowDownload)
     }
 
+    /**
+     * Asks the dictionary what the selected word means.
+     *
+     * Only a single word is ever sent: [LookupRules.singleWord] refuses anything longer here, and
+     * the dictionary refuses it again before it builds a request. A phrase or a sentence shows the
+     * line that says so instead of being sent.
+     */
+    fun defineSelection() {
+        val sheet = _state.value.translation ?: return
+        val word = LookupRules.singleWord(sheet.original)
+        if (word == null) {
+            _state.update {
+                it.copy(translation = sheet.copy(notAWord = true, definitions = emptyList()))
+            }
+            return
+        }
+        val source = dictionary ?: return
+        val language = LookupRules.scriptLanguage(word).ifBlank { "en" }
+        _state.update {
+            it.copy(
+                translation = sheet.copy(
+                    defining = true,
+                    notAWord = false,
+                    dictionaryEmpty = false,
+                    definitions = emptyList(),
+                ),
+            )
+        }
+        viewModelScope.launch {
+            val senses = withContext(Dispatchers.IO) { source.define(word, language) }
+            _state.update { state ->
+                val current = state.translation ?: return@update state
+                state.copy(
+                    translation = current.copy(
+                        defining = false,
+                        definitions = senses,
+                        dictionaryEmpty = senses.isEmpty(),
+                    ),
+                )
+            }
+            if (senses.isNotEmpty()) {
+                recordLookup(word, language, senses.first().meaning)
+            }
+        }
+    }
+
+    /** Keeps the passage he selected as a quote, with the book and the place he met it. */
+    fun saveQuote() {
+        val sheet = _state.value.translation ?: return
+        val text = sheet.original.trim()
+        if (text.isEmpty()) return
+        val repo = knowledge ?: return
+        val state = _state.value
+        val kind = if (state.content is ReaderContent.Pdf) {
+            VocabularyEntity.POSITION_PAGE
+        } else {
+            VocabularyEntity.POSITION_OFFSET
+        }
+        val position = currentPosition()
+        val title = state.bookTitle
+        val author = state.bookAuthor
+        _state.update { it.copy(translation = sheet.copy(quoteSaved = true)) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                repo.saveQuote(
+                    bookId = bookId,
+                    bookTitle = title,
+                    bookAuthor = author,
+                    text = text,
+                    position = position,
+                    positionKind = kind,
+                )
+            }
+        }
+    }
+
+    /** Adds one lookup to the vocabulary that grows out of his reading. */
+    private suspend fun recordLookup(term: String, language: String, translation: String) {
+        val repo = knowledge ?: return
+        val state = _state.value
+        val kind = if (state.content is ReaderContent.Pdf) {
+            VocabularyEntity.POSITION_PAGE
+        } else {
+            VocabularyEntity.POSITION_OFFSET
+        }
+        withContext(Dispatchers.IO) {
+            repo.recordLookup(
+                term = term,
+                language = language,
+                translation = translation,
+                bookId = bookId,
+                bookTitle = state.bookTitle,
+                position = currentPosition(),
+                positionKind = kind,
+            )
+        }
+    }
+
     fun closeTranslation() {
         _state.update { it.copy(translation = null) }
     }
@@ -370,6 +496,9 @@ class ReaderViewModel(
                         sheet.copy(busy = false, problem = TranslationProblem.FAILED)
                 }
                 state.copy(translation = next)
+            }
+            if (outcome is TranslationOutcome.Done) {
+                recordLookup(text, outcome.from, outcome.text)
             }
         }
     }

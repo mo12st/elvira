@@ -1,0 +1,284 @@
+package com.paperink.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import com.paperink.core.designsystem.R
+import com.paperink.core.designsystem.component.Eyebrow
+import com.paperink.core.designsystem.component.IconBack
+import com.paperink.core.designsystem.component.PaperIconButton
+import com.paperink.core.designsystem.theme.PaperTheme
+
+/** One word he kept, as the list needs it. */
+data class VocabularyItem(
+    val id: Long,
+    val bookId: Long?,
+    val term: String,
+    val translation: String,
+    val bookTitle: String,
+    val position: Int,
+    val positionKind: String,
+    val lookups: Int,
+)
+
+/** One passage he kept, as the list needs it. */
+data class QuoteItem(
+    val id: Long,
+    val bookId: Long,
+    val bookTitle: String,
+    val bookAuthor: String,
+    val text: String,
+    val note: String,
+    val position: Int,
+    val positionKind: String,
+)
+
+/**
+ * The words that grew out of his reading.
+ *
+ * Every row is one word he stopped at, with what it meant, where he met it and how many times he
+ * has come back to it. Tapping a row opens the book at that place; nothing here is invented and
+ * nothing here was added by anything but a lookup he made.
+ */
+@Composable
+fun VocabularyScreen(
+    words: List<VocabularyItem>,
+    onOpen: (VocabularyItem) -> Unit,
+    onDelete: (VocabularyItem) -> Unit,
+    onBack: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    Column(Modifier.fillMaxSize().background(palette.background)) {
+        KnowledgeHeader(title = stringResource(R.string.vocabulary_title), onBack = onBack)
+        if (words.isEmpty()) {
+            Text(
+                text = stringResource(R.string.vocabulary_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            )
+        } else {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                items(words, key = { it.id }) { word ->
+                    WordRow(word = word, onOpen = { onOpen(word) }, onDelete = { onDelete(word) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WordRow(word: VocabularyItem, onOpen: () -> Unit, onDelete: () -> Unit) {
+    val palette = PaperTheme.palette
+    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).background(tone)
+            .clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = word.term,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.ink,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.knowledge_delete),
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.inkMuted,
+                modifier = Modifier.clickable(onClick = onDelete),
+            )
+        }
+        if (word.translation.isNotBlank()) {
+            Text(
+                text = word.translation,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.ink,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        val place = placeLine(word.bookTitle, word.position, word.positionKind)
+        if (place.isNotBlank()) {
+            Text(
+                text = place,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        if (word.lookups > 1) {
+            Text(
+                text = stringResource(R.string.vocabulary_lookups, word.lookups),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.accent,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The passages he kept, word for word, each with the book and the place it came from.
+ *
+ * A quote can be copied to the phone's clipboard, given a note of his own, opened at its page, or
+ * removed. The note is his; the quote is the book's.
+ */
+@Composable
+fun QuotesScreen(
+    quotes: List<QuoteItem>,
+    onOpen: (QuoteItem) -> Unit,
+    onNote: (QuoteItem, String) -> Unit,
+    onDelete: (QuoteItem) -> Unit,
+    onBack: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    val clipboard = LocalClipboardManager.current
+    var editing by remember { mutableStateOf<QuoteItem?>(null) }
+    var draft by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().background(palette.background)) {
+        KnowledgeHeader(title = stringResource(R.string.quotes_title), onBack = onBack)
+        if (quotes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.quotes_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+            )
+        } else {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                items(quotes, key = { it.id }) { quote ->
+                    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
+                    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(tone)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Text(
+                            text = quote.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.ink,
+                            modifier = Modifier.clickable { onOpen(quote) },
+                        )
+                        if (quote.note.isNotBlank()) {
+                            Text(
+                                text = quote.note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.accent,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                        Text(
+                            text = placeLine(quote.bookTitle, quote.position, quote.positionKind),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Row(Modifier.padding(top = 10.dp)) {
+                            Text(
+                                text = stringResource(R.string.quote_copy),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.accent,
+                                modifier = Modifier.clickable {
+                                    clipboard.setText(AnnotatedString(quote.text))
+                                }.padding(end = 20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.quote_note),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.accent,
+                                modifier = Modifier.clickable {
+                                    editing = quote
+                                    draft = quote.note
+                                }.padding(end = 20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.knowledge_delete),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.inkMuted,
+                                modifier = Modifier.clickable { onDelete(quote) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val target = editing
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(stringResource(R.string.quote_note_title), color = palette.ink) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    minLines = 2,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onNote(target, draft)
+                    editing = null
+                }) { Text(stringResource(R.string.quote_note_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = null }) {
+                    Text(stringResource(R.string.reader_translate_close))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun KnowledgeHeader(title: String, onBack: () -> Unit) {
+    val palette = PaperTheme.palette
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 20.dp, top = 10.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PaperIconButton(onClick = onBack) { IconBack(palette.ink, 22.dp) }
+        Column(Modifier.padding(start = 4.dp)) {
+            Eyebrow(stringResource(R.string.knowledge_eyebrow))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = palette.ink,
+            )
+        }
+    }
+}
+
+/** Where a word or a quote came from, in one line, or empty when it came from nowhere. */
+@Composable
+private fun placeLine(bookTitle: String, position: Int, positionKind: String): String {
+    if (bookTitle.isBlank()) return ""
+    val place = when (positionKind) {
+        "page" -> stringResource(R.string.knowledge_page, position + 1)
+        else -> stringResource(R.string.knowledge_place_none)
+    }
+    return "$bookTitle · $place"
+}

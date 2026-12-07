@@ -131,3 +131,42 @@ interface CollectionDao {
     @Query("DELETE FROM collection_books WHERE bookId IN (:bookIds)")
     suspend fun removeBooksFromAll(bookIds: List<Long>)
 }
+
+/**
+ * The words he kept and the passages he kept. Both are his own reading, both stay on the phone.
+ */
+@Dao
+interface KnowledgeDao {
+    @Query("SELECT * FROM vocabulary ORDER BY lastSeenAt DESC")
+    fun observeVocabulary(): Flow<List<VocabularyEntity>>
+
+    @Query("SELECT COUNT(*) FROM vocabulary")
+    fun observeVocabularyCount(): Flow<Int>
+
+    @Query("SELECT * FROM vocabulary WHERE term = :term AND language = :language LIMIT 1")
+    suspend fun findVocabulary(term: String, language: String): VocabularyEntity?
+
+    @Insert
+    suspend fun insertVocabulary(entry: VocabularyEntity): Long
+
+    @Update
+    suspend fun updateVocabulary(entry: VocabularyEntity)
+
+    @Query("DELETE FROM vocabulary WHERE id = :id")
+    suspend fun deleteVocabulary(id: Long)
+
+    @Query("SELECT * FROM quotes ORDER BY createdAt DESC")
+    fun observeQuotes(): Flow<List<QuoteEntity>>
+
+    @Query("SELECT COUNT(*) FROM quotes")
+    fun observeQuoteCount(): Flow<Int>
+
+    @Insert
+    suspend fun insertQuote(quote: QuoteEntity): Long
+
+    @Query("UPDATE quotes SET note = :note WHERE id = :id")
+    suspend fun updateQuoteNote(id: Long, note: String)
+
+    @Query("DELETE FROM quotes WHERE id = :id")
+    suspend fun deleteQuote(id: Long)
+}

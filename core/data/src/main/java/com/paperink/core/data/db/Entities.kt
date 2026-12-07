@@ -86,3 +86,60 @@ data class CollectionRow(
     val createdAt: Long,
     val bookCount: Int,
 )
+
+/**
+ * A word or phrase he looked up, kept because it was worth stopping for.
+ *
+ * It grows out of his own reading rather than out of a list: the term, what the lookup gave back,
+ * the book and the place he met it in, and how many times he has come back to it. It lives on this
+ * phone, like the rest of the library.
+ */
+@Entity(tableName = "vocabulary", indices = [Index("term"), Index("lastSeenAt")])
+data class VocabularyEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    /** Exactly what he selected, and nothing around it. */
+    val term: String,
+    /** The language of the term, as a two-letter code, or "" when it could not be told. */
+    val language: String,
+    /** What the lookup gave back, in the language he was reading in. */
+    val translation: String,
+    /** The book it came from, when it came from one. */
+    val bookId: Long? = null,
+    val bookTitle: String = "",
+    /** Where he met it: a page number, or a character offset in the text. */
+    val position: Int = 0,
+    val positionKind: String = POSITION_NONE,
+    val createdAt: Long,
+    val lastSeenAt: Long,
+    val lookups: Int = 1,
+) {
+    companion object {
+        /** A PDF page number. */
+        const val POSITION_PAGE = "page"
+
+        /** A character offset into a book's text. */
+        const val POSITION_OFFSET = "offset"
+
+        /** No place: a term he looked up outside a book, or one whose place is not known. */
+        const val POSITION_NONE = "none"
+    }
+}
+
+/**
+ * A passage he kept, word for word, with the place he met it.
+ *
+ * The text is what he selected, not a summary of it, so it can be quoted back to the page it came
+ * from. The note is his own and may be empty.
+ */
+@Entity(tableName = "quotes", indices = [Index("bookId"), Index("createdAt")])
+data class QuoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val bookId: Long,
+    val bookTitle: String,
+    val bookAuthor: String,
+    val text: String,
+    val note: String = "",
+    val position: Int = 0,
+    val positionKind: String = VocabularyEntity.POSITION_NONE,
+    val createdAt: Long,
+)

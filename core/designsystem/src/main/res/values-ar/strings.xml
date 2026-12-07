@@ -300,4 +300,31 @@
     <string name="reader_page_jump_hint">من 1 إلى %1$d</string>
     <string name="reader_page_jump_go">اذهب</string>
     <string name="reader_page_jump_cancel">إلغاء</string>
+
+    <!-- طبقة المعرفة: القاموس، والكلمات التي يحتفظ بها، والمقاطع التي يحتفظ بها. -->
+    <string name="settings_section_knowledge">المعرفة</string>
+    <string name="settings_vocabulary">المفردات</string>
+    <string name="settings_quotes">الاقتباسات</string>
+    <string name="settings_words_count">%1$d كلمة</string>
+    <string name="settings_quotes_count">%1$d محفوظ</string>
+    <string name="vocabulary_title">المفردات</string>
+    <string name="vocabulary_empty">الكلمات التي تبحث عنها وأنت تقرأ تُحفظ هنا.</string>
+    <string name="vocabulary_lookups">بحثتَ عنها %1$d مرات</string>
+    <string name="quotes_title">الاقتباسات</string>
+    <string name="quotes_empty">المقاطع التي تحفظها وأنت تقرأ تُحفظ هنا.</string>
+    <string name="quote_copy">نسخ</string>
+    <string name="quote_note">ملاحظة</string>
+    <string name="quote_note_title">ملاحظة على هذا المقطع</string>
+    <string name="quote_note_save">حفظ</string>
+    <string name="knowledge_eyebrow">إلفيرا</string>
+    <string name="knowledge_delete">إزالة</string>
+    <string name="knowledge_page">صفحة %1$d</string>
+    <string name="knowledge_place_none">في النص</string>
+    <string name="reader_define">تعريف</string>
+    <string name="reader_define_note">يُرسَل هذا الطلب بالكلمة وحدها، ولا شيء حولها.</string>
+    <string name="reader_define_busy">يسأل القاموس…</string>
+    <string name="reader_define_not_a_word">القاموس يبحث عن كلمة واحدة.</string>
+    <string name="reader_define_none">لا تعريف لهذه الكلمة.</string>
+    <string name="reader_save_quote">احفظ اقتباسًا</string>
+    <string name="reader_quote_saved">محفوظ في الاقتباسات</string>
 </resources>

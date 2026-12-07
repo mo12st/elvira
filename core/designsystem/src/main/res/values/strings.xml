@@ -292,4 +292,31 @@
     <string name="reader_page_jump_hint">1 to %1$d</string>
     <string name="reader_page_jump_go">Go</string>
     <string name="reader_page_jump_cancel">Cancel</string>
+
+    <!-- The knowledge layer: the dictionary, the words he keeps and the passages he keeps. -->
+    <string name="settings_section_knowledge">Knowledge</string>
+    <string name="settings_vocabulary">Vocabulary</string>
+    <string name="settings_quotes">Quotes</string>
+    <string name="settings_words_count">%1$d words</string>
+    <string name="settings_quotes_count">%1$d kept</string>
+    <string name="vocabulary_title">Vocabulary</string>
+    <string name="vocabulary_empty">Words you look up while reading land here.</string>
+    <string name="vocabulary_lookups">looked up %1$d times</string>
+    <string name="quotes_title">Quotes</string>
+    <string name="quotes_empty">Passages you keep while reading land here.</string>
+    <string name="quote_copy">Copy</string>
+    <string name="quote_note">Note</string>
+    <string name="quote_note_title">A note on this passage</string>
+    <string name="quote_note_save">Save</string>
+    <string name="knowledge_eyebrow">ELVIRA</string>
+    <string name="knowledge_delete">Remove</string>
+    <string name="knowledge_page">page %1$d</string>
+    <string name="knowledge_place_none">in the text</string>
+    <string name="reader_define">Define</string>
+    <string name="reader_define_note">Sends this word only, nothing around it.</string>
+    <string name="reader_define_busy">Asking the dictionary…</string>
+    <string name="reader_define_not_a_word">The dictionary takes one word.</string>
+    <string name="reader_define_none">No definition found.</string>
+    <string name="reader_save_quote">Save as a quote</string>
+    <string name="reader_quote_saved">Saved to quotes</string>
 </resources>

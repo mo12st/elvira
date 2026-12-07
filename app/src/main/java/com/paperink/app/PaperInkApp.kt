@@ -81,13 +81,15 @@ private object Routes {
     const val BOOK_EDIT = "book-edit/{bookId}"
     const val COLLECTION = "collection/{collectionId}"
     const val COLLECTION_EDIT = "collection-edit/{collectionId}"
-    const val READER = "reader/{bookId}"
+    const val VOCABULARY = "vocabulary"
+    const val QUOTES = "quotes"
+    const val READER = "reader/{bookId}?position={position}"
 
     fun book(id: Long) = "book/$id"
     fun bookEdit(id: Long) = "book-edit/$id"
     fun collection(id: Long) = "collection/$id"
     fun collectionEdit(id: Long) = "collection-edit/$id"
-    fun reader(id: Long) = "reader/$id"
+    fun reader(id: Long, position: Int? = null) = "reader/$id?position=${position ?: -1}"
 }
 
 @Composable
@@ -307,6 +309,10 @@ fun PaperInkApp(container: AppContainer) {
                         androidx.compose.runtime.mutableStateOf(LibraryStats())
                     }
                     androidx.compose.runtime.LaunchedEffect(Unit) { stats.value = container.books.stats() }
+                    val wordCount by container.knowledge.vocabularyCount()
+                        .collectAsStateWithLifecycle(initialValue = 0)
+                    val quoteCount by container.knowledge.quoteCount()
+                        .collectAsStateWithLifecycle(initialValue = 0)
                     val pickAvatar = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.GetContent(),
                     ) { uri ->
@@ -355,6 +361,8 @@ fun PaperInkApp(container: AppContainer) {
                             versionName = version,
                             packageName = context.packageName,
                             hasAvatar = prefs.avatarPath != null,
+                            vocabularyCount = wordCount,
+                            quoteCount = quoteCount,
                         ),
                         // Only the preference is written here. The root effect above is the one
                         // place that applies a language, and it does it once the choice is
@@ -379,6 +387,59 @@ fun PaperInkApp(container: AppContainer) {
                             navController.navigate(Routes.LIBRARY)
                         },
                         onChangePicture = { pickAvatar.launch("image/*") },
+                        onOpenVocabulary = { navController.navigate(Routes.VOCABULARY) },
+                        onOpenQuotes = { navController.navigate(Routes.QUOTES) },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(Routes.VOCABULARY) {
+                    val words by container.knowledge.vocabulary()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    VocabularyScreen(
+                        words = words.map {
+                            VocabularyItem(
+                                id = it.id,
+                                bookId = it.bookId,
+                                term = it.term,
+                                translation = it.translation,
+                                bookTitle = it.bookTitle,
+                                position = it.position,
+                                positionKind = it.positionKind,
+                                lookups = it.lookups,
+                            )
+                        },
+                        onOpen = { word ->
+                            word.bookId?.let { navController.navigate(Routes.reader(it, word.position)) }
+                        },
+                        onDelete = { word -> scope.launch { container.knowledge.removeWord(word.id) } },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(Routes.QUOTES) {
+                    val quotes by container.knowledge.quotes()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    QuotesScreen(
+                        quotes = quotes.map {
+                            QuoteItem(
+                                id = it.id,
+                                bookId = it.bookId,
+                                bookTitle = it.bookTitle,
+                                bookAuthor = it.bookAuthor,
+                                text = it.text,
+                                note = it.note,
+                                position = it.position,
+                                positionKind = it.positionKind,
+                            )
+                        },
+                        onOpen = { quote ->
+                            navController.navigate(Routes.reader(quote.bookId, quote.position))
+                        },
+                        onNote = { quote, note ->
+                            scope.launch { container.knowledge.updateQuoteNote(quote.id, note) }
+                        },
+                        onDelete = { quote -> scope.launch { container.knowledge.removeQuote(quote.id) } },
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -417,12 +478,34 @@ fun PaperInkApp(container: AppContainer) {
                     )
                 }
 
-                composable(Routes.READER) { entry ->
+                composable(
+                    route = Routes.READER,
+                    arguments = listOf(
+                        androidx.navigation.navArgument("position") {
+                            type = androidx.navigation.NavType.IntType
+                            defaultValue = -1
+                        },
+                    ),
+                ) { entry ->
                     val bookId = entry.arguments?.getString("bookId")?.toLongOrNull() ?: 0L
                     val vm: ReaderViewModel = viewModel(
                         factory = viewModelFactory {
                             initializer {
-                                ReaderViewModel(bookId, container.books, container.bookFiles, container.preferences, container.ocrDao, container.tessData, container.translator, container.ocrJobs)
+                                val startAt = entry.arguments?.getString("position")?.toIntOrNull()
+                                    ?.takeIf { it >= 0 }
+                                ReaderViewModel(
+                                    bookId = bookId,
+                                    books = container.books,
+                                    files = container.bookFiles,
+                                    preferences = container.preferences,
+                                    ocrDao = container.ocrDao,
+                                    tessData = container.tessData,
+                                    translator = container.translator,
+                                    ocrJobs = container.ocrJobs,
+                                    knowledge = container.knowledge,
+                                    dictionary = container.dictionary,
+                                    startAt = startAt,
+                                )
                             }
                         },
                     )
@@ -463,6 +546,8 @@ fun PaperInkApp(container: AppContainer) {
                         onTranslatePage = vm::translatePage,
                         onCloseTranslation = vm::closeTranslation,
                         onRetryTranslation = vm::retryTranslation,
+                        onDefine = vm::defineSelection,
+                        onSaveQuote = vm::saveQuote,
                     )
                 }
 

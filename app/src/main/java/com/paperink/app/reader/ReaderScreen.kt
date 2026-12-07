@@ -91,6 +91,7 @@ import com.paperink.core.designsystem.component.IconRotate
 import com.paperink.core.designsystem.component.IconSun
 import com.paperink.core.designsystem.component.IconToMark
 import com.paperink.core.designsystem.component.IconTextPage
+import com.paperink.core.data.translate.LookupRules
 import com.paperink.core.designsystem.component.IconTranslate
 import com.paperink.core.designsystem.component.PaperIconButton
 import com.paperink.core.designsystem.theme.PaperNaskh
@@ -126,6 +127,8 @@ fun ReaderScreen(
     onTranslatePage: () -> Unit = {},
     onCloseTranslation: () -> Unit = {},
     onRetryTranslation: (Boolean) -> Unit = {},
+    onDefine: () -> Unit = {},
+    onSaveQuote: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
     var showContents by remember { mutableStateOf(false) }
@@ -344,6 +347,8 @@ fun ReaderScreen(
                         state = state.translation,
                         onClose = onCloseTranslation,
                         onRetry = onRetryTranslation,
+                        onDefine = onDefine,
+                        onSaveQuote = onSaveQuote,
                     )
                 }
             }
@@ -759,6 +764,8 @@ internal fun TranslationSheet(
     state: TranslationState,
     onClose: () -> Unit,
     onRetry: (Boolean) -> Unit,
+    onDefine: () -> Unit = {},
+    onSaveQuote: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
     Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.97f))) {
@@ -826,6 +833,89 @@ internal fun TranslationSheet(
                                 )
                             }
                         }
+                    }
+                }
+
+                // The dictionary: only a single word is ever asked about, and the line under the
+                // button says exactly what leaves the phone when it is pressed.
+                if (LookupRules.isSingleWord(state.original)) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.reader_define),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.accent,
+                            modifier = Modifier.padding(top = 22.dp).clickableText(onDefine),
+                        )
+                        Text(
+                            text = stringResource(R.string.reader_define_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+                if (state.defining) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.reader_define_busy),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                }
+                if (state.notAWord) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.reader_define_not_a_word),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                }
+                if (state.dictionaryEmpty && !state.defining) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.reader_define_none),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                }
+                items(state.definitions.size) { index ->
+                    val sense = state.definitions[index]
+                    Column(Modifier.padding(top = 14.dp)) {
+                        if (sense.partOfSpeech.isNotBlank()) {
+                            Text(
+                                text = sense.partOfSpeech,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.accent,
+                            )
+                        }
+                        Text(
+                            text = sense.meaning,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.ink,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                }
+
+                if (state.original.isNotBlank()) {
+                    item {
+                        Text(
+                            text = if (state.quoteSaved) {
+                                stringResource(R.string.reader_quote_saved)
+                            } else {
+                                stringResource(R.string.reader_save_quote)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (state.quoteSaved) palette.inkMuted else palette.accent,
+                            modifier = Modifier.padding(top = 26.dp)
+                                .clickableText { if (!state.quoteSaved) onSaveQuote() },
+                        )
                     }
                 }
             }

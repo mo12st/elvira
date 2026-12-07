@@ -13,14 +13,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CollectionEntity::class,
         CollectionBookEntity::class,
         OcrPageEntity::class,
+        VocabularyEntity::class,
+        QuoteEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class PaperDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     abstract fun collectionDao(): CollectionDao
     abstract fun ocrDao(): OcrDao
+    abstract fun knowledgeDao(): KnowledgeDao
 
     companion object {
         /** Adds the cover path and the record of where a book's metadata came from. */
@@ -105,6 +108,37 @@ abstract class PaperDatabase : RoomDatabase() {
             }
         }
 
+
+        /**
+         * The knowledge layer: the words he looked up and the passages he kept.
+         *
+         * Both tables are new and nothing already stored is touched, so a library from the last
+         * build opens with its books, places and OCR pages exactly as they were.
+         */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS vocabulary (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "term TEXT NOT NULL, language TEXT NOT NULL, translation TEXT NOT NULL, " +
+                        "bookId INTEGER, bookTitle TEXT NOT NULL, position INTEGER NOT NULL, " +
+                        "positionKind TEXT NOT NULL, createdAt INTEGER NOT NULL, " +
+                        "lastSeenAt INTEGER NOT NULL, lookups INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vocabulary_term ON vocabulary(term)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vocabulary_lastSeenAt ON vocabulary(lastSeenAt)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS quotes (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "bookId INTEGER NOT NULL, bookTitle TEXT NOT NULL, bookAuthor TEXT NOT NULL, " +
+                        "text TEXT NOT NULL, note TEXT NOT NULL, position INTEGER NOT NULL, " +
+                        "positionKind TEXT NOT NULL, createdAt INTEGER NOT NULL)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_quotes_bookId ON quotes(bookId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_quotes_createdAt ON quotes(createdAt)")
+            }
+        }
+
         /** Title, author, year and the description the sample shelf carried. */
         private val SEEDED_BOOKS: List<Array<Any>> = listOf(
             arrayOf<Any>(
@@ -145,7 +179,7 @@ abstract class PaperDatabase : RoomDatabase() {
 
         fun build(context: Context): PaperDatabase =
             Room.databaseBuilder(context, PaperDatabase::class.java, "paper-ink.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

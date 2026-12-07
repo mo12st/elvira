@@ -1,5 +1,24 @@
 # Release notes
 
+## v0.7.9, 8 December 2026
+
+The knowledge layer: the dictionary, the words he keeps and the passages he keeps.
+
+- **The lookup sheet defines as well as translates.** A selected word can be sent to a dictionary
+  for its meanings, with the part of speech for each sense. Only one word is ever accepted: the
+  code refuses anything with a space in it before a request is built, and the line under the
+  button says so. Translation still runs on the phone and sends nothing.
+- **The vocabulary grows out of his reading.** Every lookup he makes is kept with the word, what
+  it gave back, the book and the place he met it in, and how many times he has come back to it.
+  Tapping a word opens the book at that place; a word can be removed.
+- **Quotes.** Any selection can be kept word for word with its book and place, copied to the
+  clipboard, given a note of his own, opened at its page, or removed.
+- **Settings has a Knowledge section** with the two counts, and both screens in the app's own
+  language, right to left included.
+- The database gains two tables and nothing else changes: a library from 0.7.8 opens with its
+  books, its places and its OCR pages as they were. The migration is tested against a database
+  file written by 0.7.8, not against a description of one.
+
 ## v0.7.8, 7 December 2026
 
 The rest of the app in the language the settings screen set.

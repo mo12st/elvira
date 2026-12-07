@@ -29,9 +29,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import com.paperink.app.BottomBar
 import com.paperink.app.ProfileScreen
 import com.paperink.app.ProfileState
+import com.paperink.app.QuoteItem
+import com.paperink.app.QuotesScreen
 import com.paperink.app.SettingsScreen
 import com.paperink.app.SettingsState
 import com.paperink.app.AppTextScale
+import com.paperink.app.VocabularyItem
+import com.paperink.app.VocabularyScreen
 import com.paperink.app.reader.ReaderContent
 import com.paperink.app.reader.ReaderProblem
 import com.paperink.app.reader.ReaderScreen
@@ -389,6 +393,122 @@ class PaperScreens {
                         ),
                         onClose = {},
                         onRetry = {},
+                    )
+                }
+            }
+        }
+    }
+
+
+    /**
+     * The vocabulary that grows out of his reading, with real words and their real meanings. The
+     * places are pages of the book in the fixtures, so a row's line reads the way it will read.
+     */
+    @Test
+    fun vocabularyScreen() {
+        val words = listOf(
+            VocabularyItem(
+                id = 1L,
+                bookId = 3L,
+                term = "curious",
+                translation = "متشوق للمعرفة",
+                bookTitle = "Alice's Adventures in Wonderland",
+                position = 4,
+                positionKind = "page",
+                lookups = 3,
+            ),
+            VocabularyItem(
+                id = 2L,
+                bookId = 3L,
+                term = "remarkable",
+                translation = "جدير بالملاحظة",
+                bookTitle = "Alice's Adventures in Wonderland",
+                position = 11,
+                positionKind = "page",
+                lookups = 1,
+            ),
+            VocabularyItem(
+                id = 3L,
+                bookId = null,
+                term = "melancholy",
+                translation = "سواد المزاج",
+                bookTitle = "",
+                position = 0,
+                positionKind = "none",
+                lookups = 1,
+            ),
+        )
+        shoot("vocabulary") { _ -> VocabularyScreen(words = words, onOpen = {}, onDelete = {}, onBack = {}) }
+    }
+
+    /** The passages he kept, taken word for word from the test EPUB, one of them with his note. */
+    @Test
+    fun quotesScreen() {
+        val document = com.paperink.core.data.reader.EpubTextExtractor.read(aliceFile())
+        val paragraphs = document?.paragraphs.orEmpty()
+        // Real narrative from the test EPUB, not its front matter, its contents or its licence.
+        val prose = paragraphs.map { it.text }
+            .filter { it.length > 150 && !it.contains("gutenberg", ignoreCase = true) && !it.startsWith("CHAPTER") }
+        val first = prose.getOrNull(0).orEmpty()
+        val second = prose.getOrNull(2).orEmpty()
+        val quotes = listOf(
+            QuoteItem(
+                id = 1L,
+                bookId = 3L,
+                bookTitle = "Alice's Adventures in Wonderland",
+                bookAuthor = "Lewis Carroll",
+                text = first,
+                note = "",
+                position = 4,
+                positionKind = "page",
+            ),
+            QuoteItem(
+                id = 2L,
+                bookId = 3L,
+                bookTitle = "Alice's Adventures in Wonderland",
+                bookAuthor = "Lewis Carroll",
+                text = second,
+                note = "this is the sentence I want to remember",
+                position = 12,
+                positionKind = "page",
+            ),
+        )
+        shoot("quotes") { _ -> QuotesScreen(quotes = quotes, onOpen = {}, onNote = { _, _ -> }, onDelete = {}, onBack = {}) }
+    }
+
+
+    /**
+     * The knowledge section of Settings, on a screen tall enough to hold it, with counts in them.
+     * The phone's own height cuts the block off, so this frame is taller on purpose: the point is
+     * to see the two rows, not to pretend a phone is that tall.
+     */
+    @Test
+    fun settingsKnowledge() {
+        listOf("en" to false, "ar" to true).forEach { (locale, rtl) ->
+            paparazzi.unsafeUpdateConfig(
+                deviceConfig = phone(locale, rtl).copy(screenHeight = 2600),
+            )
+            paparazzi.snapshot(name = "settings_knowledge_$locale") {
+                PaperTheme(mode = ThemeMode.LIGHT) {
+                    SettingsScreen(
+                        state = SettingsState(
+                            language = if (locale == "ar") "ar" else "en",
+                            theme = "light",
+                            fontScale = "default",
+                            folderName = "Download",
+                            versionName = "0.7.9",
+                            packageName = "com.paperink",
+                            hasAvatar = false,
+                            vocabularyCount = 12,
+                            quoteCount = 5,
+                        ),
+                        onLanguage = {},
+                        onTheme = {},
+                        onFontScale = {},
+                        onChooseFolder = {},
+                        onScanFolder = {},
+                        onChangePicture = {},
+                        onBack = {},
                     )
                 }
             }

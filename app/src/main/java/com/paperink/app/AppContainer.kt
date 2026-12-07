@@ -13,6 +13,8 @@ import com.paperink.core.data.local.MediaStoreScanner
 import com.paperink.core.data.local.SafTreeWalker
 import com.paperink.core.data.ocr.TessData
 import com.paperink.core.data.reader.BookFiles
+import com.paperink.core.data.online.Wiktionary
+import com.paperink.core.data.repo.KnowledgeRepository
 import com.paperink.core.data.translate.TranslationService
 import com.paperink.core.data.prefs.AppPreferences
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +33,12 @@ class AppContainer(context: Context) {
     private val database = PaperDatabase.build(appContext)
 
     val books = BookRepository(database.bookDao())
+
+    /** The words he looked up and the passages he kept: his own reading, kept on this phone. */
+    val knowledge = KnowledgeRepository(database.knowledgeDao())
+
+    /** The dictionary. The only thing it is ever given is one word. */
+    val dictionary = Wiktionary()
     val collections = CollectionRepository(database.collectionDao())
     val preferences = PreferencesRepository(appContext)
 

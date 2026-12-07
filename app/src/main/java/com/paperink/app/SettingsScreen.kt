@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.Eyebrow
 import com.paperink.core.designsystem.component.IconBack
+import com.paperink.core.designsystem.component.IconBookmark
 import com.paperink.core.designsystem.component.IconBooks
 import com.paperink.core.designsystem.component.IconCheck
 import com.paperink.core.designsystem.component.IconChevronDown
@@ -59,6 +60,9 @@ data class SettingsState(
     val versionName: String = "",
     val packageName: String = "",
     val hasAvatar: Boolean = false,
+    /** How many words he has looked up, and how many passages he has kept. */
+    val vocabularyCount: Int = 0,
+    val quoteCount: Int = 0,
 )
 
 /** Which picker is open. One at a time, because only one can be on screen. */
@@ -82,6 +86,8 @@ fun SettingsScreen(
     onChooseFolder: () -> Unit,
     onScanFolder: () -> Unit,
     onChangePicture: () -> Unit,
+    onOpenVocabulary: () -> Unit = {},
+    onOpenQuotes: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val palette = PaperTheme.palette
@@ -166,6 +172,22 @@ fun SettingsScreen(
                 }
             }
             Note(stringResource(R.string.settings_phone_note))
+
+            SectionLabel(stringResource(R.string.settings_section_knowledge))
+            Block {
+                SettingRow(
+                    glyph = { IconTranslate(palette.ink, 22.dp) },
+                    title = stringResource(R.string.settings_vocabulary),
+                    value = stringResource(R.string.settings_words_count, state.vocabularyCount),
+                    onClick = onOpenVocabulary,
+                )
+                SettingRow(
+                    glyph = { IconBookmark(palette.ink, 22.dp) },
+                    title = stringResource(R.string.settings_quotes),
+                    value = stringResource(R.string.settings_quotes_count, state.quoteCount),
+                    onClick = onOpenQuotes,
+                )
+            }
 
             SectionLabel(stringResource(R.string.settings_section_you))
             Block {
