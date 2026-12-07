@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.Eyebrow
@@ -57,6 +59,22 @@ data class NoteItem(
     val positionKind: String,
     val createdAt: Long,
 )
+
+/**
+ * True when [text] reads right to left: its first strong letter is Arabic or Hebrew.
+ *
+ * A note is written in whatever language he writes it in, so the list cannot decide the
+ * direction for it. With no strong letter at all, it follows the app, which is right to left.
+ */
+internal fun readsRightToLeft(text: String): Boolean {
+    for (c in text) {
+        when {
+            c in '\u0590'..'\u08FF' -> return true
+            c in 'a'..'z' || c in 'A'..'Z' -> return false
+        }
+    }
+    return true
+}
 
 /** One passage he kept, as the list needs it. */
 data class QuoteItem(
@@ -188,18 +206,28 @@ fun QuotesScreen(
                     val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
                     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(tone)
                         .padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        // A kept passage is usually the book's own language, which is not
+                        // always the list's: its direction follows its first strong letter.
+                        val quoteRtl = readsRightToLeft(quote.text)
                         Text(
                             text = quote.text,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                textDirection = if (quoteRtl) TextDirection.Rtl else TextDirection.Ltr,
+                            ),
                             color = palette.ink,
-                            modifier = Modifier.clickable { onOpen(quote) },
+                            textAlign = if (quoteRtl) TextAlign.Right else TextAlign.Left,
+                            modifier = Modifier.fillMaxWidth().clickable { onOpen(quote) },
                         )
                         if (quote.note.isNotBlank()) {
+                            val noteRtlHere = readsRightToLeft(quote.note)
                             Text(
                                 text = quote.note,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDirection = if (noteRtlHere) TextDirection.Rtl else TextDirection.Ltr,
+                                ),
                                 color = palette.accent,
-                                modifier = Modifier.padding(top = 8.dp),
+                                textAlign = if (noteRtlHere) TextAlign.Right else TextAlign.Left,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                             )
                         }
                         Text(
@@ -302,11 +330,18 @@ fun NotesScreen(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp).background(tone)
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
+                        // The row runs right to left with the rest of the list, but the note's
+                        // own words decide their direction: an English note reads left to right
+                        // and ends its full stop on the right end, even inside an Arabic list.
+                        val noteRtl = readsRightToLeft(note.text)
                         Text(
                             text = note.text,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                textDirection = if (noteRtl) TextDirection.Rtl else TextDirection.Ltr,
+                            ),
                             color = palette.ink,
-                            modifier = Modifier.clickable { onOpen(note) },
+                            textAlign = if (noteRtl) TextAlign.Right else TextAlign.Left,
+                            modifier = Modifier.fillMaxWidth().clickable { onOpen(note) },
                         )
                         if (note.bookTitle.isNotBlank()) {
                             Text(
