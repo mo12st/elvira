@@ -494,6 +494,7 @@ class PaperScreens {
                 text = "The rabbit is late for something and never says what. That is the whole engine of the book.",
                 position = 6,
                 positionKind = "page",
+                createdAt = 1_763_000_000_000L,
             ),
             NoteItem(
                 id = 2L,
@@ -502,6 +503,7 @@ class PaperScreens {
                 text = "A thought with no book attached.",
                 position = 0,
                 positionKind = "none",
+                createdAt = 1_763_400_000_000L,
             ),
         )
         shoot("notes") { _ -> NotesScreen(notes = notes, onOpen = {}, onEdit = { _, _ -> }, onDelete = {}, onBack = {}) }

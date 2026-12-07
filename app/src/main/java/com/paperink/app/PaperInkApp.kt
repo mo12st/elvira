@@ -461,6 +461,7 @@ fun PaperInkApp(container: AppContainer) {
                                 text = it.text,
                                 position = it.position,
                                 positionKind = it.positionKind,
+                                createdAt = it.createdAt,
                             )
                         },
                         onOpen = { note ->

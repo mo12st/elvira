@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.Eyebrow
 import com.paperink.core.designsystem.component.IconBack
 import com.paperink.core.designsystem.component.PaperIconButton
+import com.paperink.core.designsystem.component.rememberFormattedDate
 import com.paperink.core.designsystem.theme.PaperTheme
 
 /** One word he kept, as the list needs it. */
@@ -53,6 +55,7 @@ data class NoteItem(
     val text: String,
     val position: Int,
     val positionKind: String,
+    val createdAt: Long,
 )
 
 /** One passage he kept, as the list needs it. */
@@ -328,6 +331,12 @@ fun NotesScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = palette.inkMuted,
                                 modifier = Modifier.clickable { onDelete(note) },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = rememberFormattedDate(note.createdAt),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkMuted,
                             )
                         }
                     }
