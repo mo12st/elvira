@@ -1,5 +1,35 @@
 # Release notes
 
+## v0.7.8, 7 December 2026
+
+The rest of the app in the language the settings screen set.
+
+- A contents sheet for both formats: chapters for an EPUB, pages and the whole-book OCR job
+  for a PDF, reachable from the reader's own bar.
+- The reader's chrome rebuilt to match: the bars, the page band and the tools in one system,
+  the same in both languages.
+- The library's controls sit on their labels instead of drifting from them.
+
+## v0.7.7, 7 December 2026
+
+Settings, in the shape he approved.
+
+- Section labels in the accent colour, rows grouped into tonal blocks, a leading glyph on each
+  row, the current value as a quieter subtitle, and a chevron only where the row opens
+  something.
+- The reading folder keeps its two actions on the row itself: find it now, or change it, one
+  tap each.
+- Nothing else in this build changed.
+
+## v0.7.6, 7 December 2026
+
+Reading the book in the background, and translating the word he picks.
+
+- The whole-book OCR is a job that keeps going after the reader is closed, with its progress
+  in the contents sheet, and it survives the app being rebuilt.
+- Pick a word or drag across a passage: only the selection is translated, in a sheet, with the
+  source and the translation side by side. The page itself can be translated whole.
+
 ## v0.7.5, 7 December 2026
 
 A page whose text read cleanly can now be read as text, and the app carries his wordmark.

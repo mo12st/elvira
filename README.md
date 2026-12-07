@@ -1,35 +1,13 @@
 # Elvira
 
 A quiet, local-first reading app for Android. Your books stay on your phone: Elvira keeps a
-shelf of the EPUB, PDF and TXT files you already own and reads their details out of the files
-themselves. The app declares no network permission at all, so it has no way to send anything
-anywhere itself.
+shelf of the EPUB, PDF and TXT files you already own, reads their details out of the files
+themselves, and reads them to you on the same screen.
 
-Early build, version 0.2.1. Read the limits before you install it.
+Current build: **0.7.8** (versionCode 19). Android 8.0 and newer (minSdk 26, targetSdk 34),
+arm64 phones. Package `com.paperink`.
 
-## What does not exist yet
-
-- **There is no reader.** You can add a book, see it on the shelf, rate it, review it, put it
-  in collections, and read the details its file carries. You cannot open a book and turn
-  pages. That is the next piece of work.
-- **It has never run on a phone.** Every screenshot in this repository is a rendering of the
-  Compose UI made on a build machine, not a capture from a device. The APKs build and are
-  signed, and the metadata readers are tested against real book files, but no screen of this
-  app has been opened on Android hardware. Treat 0.2.1 as unproven on a device.
-- **Duplicates are matched by title only.** Importing the same file twice under two names
-  gives two books; two different books with the same title collapse into one.
-- **Files over 60 MB are added by name only.** Elvira does not copy them into the cache to
-  read their metadata, and marks them so nothing retries them by accident. TXT files get their
-  file name and nothing else.
-- **No search inside a book, and no PDF text.** The Library searches titles and authors.
-  Text extraction from PDF is deliberately not there yet.
-- **The Arabic is my own translation**, not reviewed by a native speaker.
-- **Android's automatic backup is still on** (`android:allowBackup="true"`), so the system
-  backup service may include the app's database in your Google backup. The app cannot upload
-  anything itself, but if you want the library never to leave the phone at all, that flag has
-  to be turned off in a later build.
-
-## What works today
+## What it does
 
 ### The shelf
 
@@ -45,133 +23,115 @@ Early build, version 0.2.1. Read the limits before you install it.
 - **Adding a book**: a form for a paper book you own, or import EPUB, PDF and TXT files
   through the system file picker. Import shows a progress row above the shelf, naming the file
   being read and the count ("Reading alice.epub · 2 of 5").
-- **A sample shelf**, if you want to see the app without adding anything: six real
-  public-domain books. No ratings, reviews or reading dates are invented for you.
 
-### What Elvira reads out of a file
+### Reading
+
+- **EPUB**: the book's text, reflowed to the screen, with adjustable type size, line height
+  and margins, and its contents list.
+- **PDF**: the page itself, fitted between the bars and letterboxed, with a page-number
+  control ("page 12 of 126" — tap the number to type one), a slider, two chevrons, a
+  bookmark, brightness and orientation.
+- **Scanned PDFs**: pages with no text layer are read by on-device OCR (Tesseract). It runs as
+  a background job that survives leaving the reader, and a page whose text came out cleanly
+  can be switched between the scan and the text without moving the page number.
+- **Selecting and translating**: pick a word or a passage on a text page, and translate just
+  that, or the whole page. Translation is ML Kit's on-device model; the text you select is
+  never sent to a server.
+- **Contents sheet**: chapters for an EPUB, pages and the whole-book OCR job for a PDF.
+- **Settings**: the reading folder and the reading controls, in both languages.
+
+Everything is in Arabic and English, right-to-left and left-to-right, with the language chosen
+in settings or followed from the phone.
+
+## What it reads out of a file
 
 - **EPUB**: title, author, description, publisher, date, language and identifier from the
   package document, plus the cover image.
 - **PDF**: title, author, subject, keywords and creation date, taken only from the document's
-  Info dictionary or an XMP packet. The cover is a render of page one, because a PDF's cover
-  in the wild is its first page, not an image entry.
+  Info dictionary or an XMP packet, including when those strings are encrypted (see
+  `core/data/src/main/java/com/paperink/core/data/metadata/PdfSecurity.kt`). The cover is a
+  render of page one, because a PDF's cover in the wild is its first page.
 - If a field is not in the file, it stays empty. Elvira does not fill a gap with a guess: a
   plausible wrong title is worse than an empty one.
-- A book imported before this existed gets a **Refresh details** action on its page, and the
-  Library shows how many books still need their details read from the file.
+- A book imported before a reader existed gets a **Refresh details** action on its page.
 
-Nothing is moved or rewritten: a file keeps living where it is, Elvira keeps a durable read
-permission for it, and a cover, when the file has one, is copied into app storage.
+## Permissions and privacy
 
-## The Paper & Ink design language
+The app declares `INTERNET` and `ACCESS_NETWORK_STATE` for one reason: ML Kit downloads a
+translation model the first time you ask for a language. After that the model works offline.
+There is no analytics, no account, no sync, and no upload of your books or your reading.
 
-The interface follows a design language called Paper & Ink.
+`android:allowBackup` is `false`, so the library database does not go into the phone's cloud
+backup either.
 
-**Colour.** Warm paper as the page: `#F4F0E8` background, `#DED7C9` card, `#FBF8F2` raised
-surface, ink `#252923`, muted ink `#8C8A72`, and one terracotta accent `#B46F50`. The dark
-theme is the same set laid onto `#171A18`, with the accent lifted to `#B98A70` so it keeps its
-contrast. Derived tones are mixes of those colours, never new hues.
+## Limits, stated plainly
 
-**Type.** Newsreader for titles and reading (a serif with a real italic and semibold), Inter
-for interface text, and Noto Naskh Arabic with Noto Sans Arabic for Arabic.
+- **Duplicates are matched by title only.** Importing the same file twice under two names
+  gives two books; two different books with the same title collapse into one.
+- **Files over 60 MB are added by name only.** Elvira does not copy them into the cache to
+  read their metadata, and marks them so nothing retries them by accident.
+- **PDF text comes from OCR, not from a text layer.** A born-digital PDF is read as a scan,
+  because the reader shows the page. Extracting the embedded text is not there yet.
+- **The Arabic interface strings are my own translation**, not reviewed by a native speaker.
+- **Screenshots in `docs/` are renders** of the Compose UI made on a build machine, not
+  captures from a phone.
+- **There is no online catalogue yet.** `core/data/src/main/java/com/paperink/core/data/online`
+  holds a data-layer sketch for free book sources and nothing in the app calls it; what each
+  source allows is recorded in `docs/online-sources.md`.
 
-**Covers.** A book with no cover image gets a typographic cover: its title and author set in
-one of the palette's cover tones. A shelf of them still looks like a shelf.
+## Building
 
-Hairlines instead of boxes, no decoration for its own sake. It should read like paper, not
-like a dashboard.
-
-## Languages and theme
-
-English and Arabic, with full right-to-left layout in Arabic, and light and dark themes that
-follow the system setting. The Arabic text is my own translation and has not been checked by
-a native speaker.
-
-## How to build
-
-You need JDK 17, an Android SDK with platform 34 and build-tools 34.0.0, and Gradle 8.7.
-There is no Gradle wrapper checked in yet, so use a locally installed Gradle 8.7.
+Needs JDK 17, an Android SDK with platform 34 and build-tools, and Gradle 8.7. There is no
+wrapper in the repository, so point `JAVA_HOME` and `ANDROID_HOME` (or `local.properties`)
+at your install and use your own `gradle`:
 
 ```
-export JAVA_HOME=/path/to/jdk-17
-export ANDROID_HOME=/path/to/android-sdk
+gradle :app:assembleRelease
+# app/build/outputs/apk/release/app-release.apk
+```
+
+The release build is signed with a key that is **not** in this repository, and the build
+stops with an error rather than produce an unsigned or debug-signed release APK. Point it at
+your own key through the environment variables `PAPERINK_KEYSTORE`, `PAPERINK_KEY_ALIAS`,
+`PAPERINK_STORE_PASSWORD` and `PAPERINK_KEY_PASSWORD`, or a gitignored `signing.properties` at
+the repository root. `docs/signing.md` has the details.
+
+Debug builds need no key:
+
+```
 gradle :app:assembleDebug
-# app/build/outputs/apk/debug/app-debug.apk
 ```
-
-A release build needs the signing key. See [docs/signing.md](docs/signing.md). Without the key
-the build stops with a message instead of producing an unsigned or debug-signed APK, on
-purpose.
-
-The project is a small multi-module Compose app: `:app`, `:core:model`,
-`:core:designsystem`, `:core:data`, `:feature:home`, `:feature:library`, `:feature:details`,
-`:feature:collections`. Kotlin 2.0.21, AGP 8.5.2, minSdk 26, targetSdk 34, Room for storage,
-Paparazzi for the screenshot tests.
 
 ## Tests
 
 ```
-gradle :core:data:test            # metadata readers against real EPUB and PDF files
-gradle :app:testDebugUnitTest     # renders 13 screens into 52 frames and compares them
+gradle test
 ```
 
-The metadata tests open a real Gutenberg EPUB and synthetic PDFs (Info dictionary, XMP packet)
-and assert that what comes back is what the file says. The screenshot tests render every
-screen in English and Arabic, light and dark, and fail when a pixel moves.
+Unit tests cover the metadata readers (including encrypted PDFs and real public-domain book
+files), the OCR layout and quality gate, the reflow rules, the selection rules, the
+repositories and the view models. `app/src/test/.../screenshots` renders the screens through
+Paparazzi and compares them with the images in `app/src/test/snapshots`.
 
-## Screenshots
+## Layout
 
-Renders of the Compose UI, not device captures.
+```
+app/                    the Activity, navigation, the reader screen, the settings screen
+core/model              the entities and the rules that do not need Android
+core/data               Room database, import, metadata readers, OCR, translation, reflow
+core/designsystem       colours, type, the shared components, the fonts
+feature/home            the home screen
+feature/library         the shelf, the editor, import progress
+feature/details         a book's page
+feature/collections     collections
+docs/                   signing, the reader decision, online sources, screenshots
+tools/                  one-off scripts used while building earlier versions
+```
 
-Home, light, English:
+## Fonts and licence
 
-![Home, light, English](docs/screenshots/home-light.png)
+The four bundled families (Inter, Newsreader, Noto Naskh Arabic, Noto Sans Arabic) are under
+the SIL Open Font License 1.1; the licence text and the copyright lines are in
+`core/designsystem/OFL.txt` and `core/designsystem/FONTS.md`.
 
-Library, with an imported EPUB and its real cover:
-
-![Library, light, English](docs/screenshots/library-light.png)
-
-Book details after reading the file's metadata:
-
-![Book details, light, English](docs/screenshots/book-details-light.png)
-
-The same screen in Arabic, dark, laid out right to left:
-
-![Book details, dark, Arabic](docs/screenshots/book-details-dark-ar.png)
-
-The import progress row while a file is being read:
-
-![Import progress, light, English](docs/screenshots/import-progress-light.png)
-
-## Signing
-
-The release key is not in this repository, on purpose: a published key would let anyone sign
-an update that installs over the app. The APK in a release is signed with it, certificate
-SHA-256 `a40b960c7e16b53cf88563b78946f77e16c4959c59d34ce20c5dbad0d2b78eec`. If that key is
-lost, a later version cannot update an installed copy, and the phone has to uninstall the app
-first, which takes the library database with it. Details in
-[docs/signing.md](docs/signing.md).
-
-## Where this is going
-
-1. Find the books already on the phone and put them on the shelf without picking files one at
-   a time.
-2. A reader for EPUB, PDF and TXT, with reading progress, bookmarks and highlights.
-
-[docs/reader-decision.md](docs/reader-decision.md) records what each format will be read with
-and what that costs on Android 10.
-
----
-
-## ملخص بالعربية
-
-إلفيرا تطبيق قراءة أندرويد يحفظ كتبك المحلية (EPUB و PDF و TXT) على هاتفك ويعرضها في مكتبة
-منظمة. التطبيق لا يطلب صلاحية إنترنت أصلاً، فلا شيء يخرج من الجهاز.
-
-ما يعمل الآن: الرئيسية والمكتبة وصفحة الكتاب والتقييم والمراجعة والمجموعات وحالات القراءة،
-واستيراد ملفات الكتب مع قراءة العنوان والمؤلف والغلاف من داخل الملف نفسه، بواجهة عربية كاملة
-من اليمين إلى اليسار ووضعين فاتح وداكن.
-
-ما لا يعمل بعد: لا توجد شاشة قراءة حتى الآن، والتطبيق لم يُشغَّل على هاتف حقيقي قط، وكل
-الصور هنا رسم للواجهة على جهاز البناء وليست لقطات من الجهاز. الملفات الأكبر من 60 ميغابايت
-تُضاف بالاسم فقط دون قراءة بياناتها، والترجمة العربية من عملي ولم يراجعها متحدث أصلي.
+Version history is in `RELEASE_NOTES.md`.
