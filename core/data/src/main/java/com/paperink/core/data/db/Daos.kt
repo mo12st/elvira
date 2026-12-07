@@ -161,6 +161,9 @@ interface KnowledgeDao {
     @Query("SELECT COUNT(*) FROM quotes")
     fun observeQuoteCount(): Flow<Int>
 
+    @Query("SELECT * FROM quotes WHERE bookId = :bookId ORDER BY createdAt DESC")
+    fun observeQuotesForBook(bookId: Long): Flow<List<QuoteEntity>>
+
     @Insert
     suspend fun insertQuote(quote: QuoteEntity): Long
 

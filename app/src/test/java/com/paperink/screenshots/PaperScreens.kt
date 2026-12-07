@@ -374,6 +374,45 @@ class PaperScreens {
         )
     }
 
+
+    /**
+     * A passage he kept, painted on the page when he reopens the book.
+     *
+     * The quote is real text from the test EPUB at the offset it was kept at, so the frame shows
+     * the same mechanism the reader uses: the stored place, found again and marked.
+     */
+    @Test
+    fun readerTextWithQuote() = shoot("reader_text_quote") { _ ->
+        val document = alice()
+        val paragraph = document.paragraphs.firstOrNull { it.text.length > 200 }
+            ?: document.paragraphs.first()
+        val from = paragraph.text.indexOf(',')
+        val passage = paragraph.text.substring(
+            if (from > 0) from + 1 else 0,
+            minOf(paragraph.text.length, (if (from > 0) from + 1 else 0) + 60),
+        ).trim()
+        ReaderScreen(
+            state = ReaderState(
+                content = ReaderContent.Text(
+                    title = "Alice's Adventures in Wonderland",
+                    document = document,
+                    startOffset = 0,
+                ),
+                fontScale = "default",
+                keptQuotes = listOf(
+                    com.paperink.core.data.reader.QuoteHighlights.Kept(
+                        text = passage,
+                        position = paragraph.start + paragraph.text.indexOf(passage),
+                        positionKind = com.paperink.core.data.reader.QuoteHighlights.KeptRules.OFFSET,
+                    ),
+                ),
+            ),
+            onBack = {},
+            onParagraphVisible = {},
+            onPageChanged = {},
+        )
+    }
+
     /**
      * The translation sheet in the state that asks before downloading anything: the original
      * sentence is real text from the test EPUB, and no translation is shown because none exists.

@@ -22,6 +22,9 @@ class KnowledgeRepository(private val dao: KnowledgeDao) {
 
     fun quoteCount(): Flow<Int> = dao.observeQuoteCount()
 
+    /** The passages he kept from one book, so the reader can paint them where they belong. */
+    fun quotesForBook(bookId: Long): Flow<List<QuoteEntity>> = dao.observeQuotesForBook(bookId)
+
     /**
      * Records one lookup. A term he has met before keeps its row, moves to the top, counts again
      * and takes the newer translation; a term seen for the first time is added.

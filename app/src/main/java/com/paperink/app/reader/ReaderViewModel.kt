@@ -12,6 +12,7 @@ import com.paperink.core.data.ocr.TessData
 import com.paperink.core.data.prefs.PreferencesRepository
 import com.paperink.core.data.reader.BookFiles
 import com.paperink.core.data.reader.EpubTextExtractor
+import com.paperink.core.data.reader.QuoteHighlights
 import com.paperink.core.data.reader.ReaderDocument
 import com.paperink.core.data.reader.ReadingPositionRules
 import com.paperink.core.data.reflow.ReflowPage
@@ -114,6 +115,8 @@ data class ReaderState(
     val reflow: List<String>? = null,
     /** True when he is reading the text of the page rather than looking at the scan. */
     val textView: Boolean = false,
+    /** The passages he kept from this book, painted where they belong. */
+    val keptQuotes: List<QuoteHighlights.Kept> = emptyList(),
     /** A place the reading surface should scroll to, and a counter so asking twice works. */
     val jumpTarget: Int? = null,
     val jumpNonce: Int = 0,
@@ -171,6 +174,23 @@ class ReaderViewModel(
             }
         }
         load()
+        if (knowledge != null) {
+            viewModelScope.launch {
+                knowledge.quotesForBook(bookId).collect { quotes ->
+                    _state.update {
+                        it.copy(
+                            keptQuotes = quotes.map { quote ->
+                                QuoteHighlights.Kept(
+                                    text = quote.text,
+                                    position = quote.position,
+                                    positionKind = quote.positionKind,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun load() {

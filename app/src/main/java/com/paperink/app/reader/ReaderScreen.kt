@@ -91,6 +91,7 @@ import com.paperink.core.designsystem.component.IconRotate
 import com.paperink.core.designsystem.component.IconSun
 import com.paperink.core.designsystem.component.IconToMark
 import com.paperink.core.designsystem.component.IconTextPage
+import com.paperink.core.data.reader.QuoteHighlights
 import com.paperink.core.data.translate.LookupRules
 import com.paperink.core.designsystem.component.IconTranslate
 import com.paperink.core.designsystem.component.PaperIconButton
@@ -283,11 +284,24 @@ fun ReaderScreen(
                                 listState.scrollToItem(content.document.indexFor(target))
                             }
                         }
+                        val keptOffsets = remember(state.keptQuotes) {
+                            state.keptQuotes.filter {
+                                it.positionKind == QuoteHighlights.KeptRules.OFFSET
+                            }
+                        }
+                        val keptRanges = remember(content.document, keptOffsets) {
+                            QuoteHighlights.ranges(
+                                content.document.paragraphs,
+                                keptOffsets,
+                                QuoteHighlights.KeptRules.OFFSET,
+                            )
+                        }
                         TextPages(
                             document = content.document,
                             fontScale = state.fontScale,
                             listState = listState,
                             onTranslate = onTranslate,
+                            highlights = keptRanges,
                         )
                         if (showContents) {
                             ContentsSheet(
@@ -306,10 +320,26 @@ fun ReaderScreen(
                         if (state.textView && paragraphs != null) {
                             // The page's own text, set the way the book is set. The page number
                             // does not move: the place is the page, in either view.
+                            val pageKept = state.keptQuotes.filter {
+                                it.positionKind == QuoteHighlights.KeptRules.PAGE &&
+                                    it.position == state.page
+                            }
+                            val pageRanges = QuoteHighlights.ranges(
+                                paragraphs.mapIndexed { index, text ->
+                                    com.paperink.core.data.reader.Paragraph(
+                                        text = text,
+                                        heading = false,
+                                        start = 0,
+                                    )
+                                },
+                                pageKept,
+                                QuoteHighlights.KeptRules.PAGE,
+                            )
                             ReflowPages(
                                 paragraphs = paragraphs,
                                 fontScale = state.fontScale,
                                 onTranslate = onTranslate,
+                                highlights = pageRanges,
                             )
                         } else {
                             PdfPages(
@@ -1080,6 +1110,7 @@ private fun TextPages(
     fontScale: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
     onTranslate: (String) -> Unit = {},
+    highlights: Map<Int, List<IntRange>> = emptyMap(),
 ) {
     val palette = PaperTheme.palette
     LazyColumn(
@@ -1087,8 +1118,15 @@ private fun TextPages(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 64.dp),
     ) {
-        itemsIndexed(document.paragraphs) { _, paragraph ->
-            ParagraphView(paragraph, fontScale, palette.ink) { onTranslate(paragraph.text) }
+        itemsIndexed(document.paragraphs) { index, paragraph ->
+            ParagraphView(
+                paragraph = paragraph,
+                fontScale = fontScale,
+                color = palette.ink,
+                highlights = highlights[index].orEmpty(),
+                highlight = palette.accent.copy(alpha = 0.16f),
+                onLongPress = { onTranslate(paragraph.text) },
+            )
         }
     }
 }
@@ -1102,6 +1140,7 @@ private fun ReflowPages(
     paragraphs: List<String>,
     fontScale: String,
     onTranslate: (String) -> Unit,
+    highlights: Map<Int, List<IntRange>> = emptyMap(),
 ) {
     val palette = PaperTheme.palette
     // What he has picked: which paragraph, and which characters in it. Holding a word picks it;
@@ -1120,6 +1159,7 @@ private fun ReflowPages(
                 fontScale = fontScale,
                 color = palette.ink,
                 selected = selected,
+                highlights = highlights[index].orEmpty(),
                 highlight = highlight,
                 onWordAt = { offset ->
                     val word = TextSelection.wordAt(paragraph, offset)
@@ -1178,6 +1218,8 @@ private fun ParagraphView(
     fontScale: String,
     color: androidx.compose.ui.graphics.Color,
     selected: IntRange? = null,
+    /** Passages he kept, painted where they sit in this paragraph. */
+    highlights: List<IntRange> = emptyList(),
     highlight: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Transparent,
     onWordAt: ((Int) -> Unit)? = null,
     onTapAt: ((Int) -> Unit)? = null,
@@ -1196,14 +1238,19 @@ private fun ParagraphView(
         textDirection = TextDirection.Content,
     )
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val shown = remember(paragraph.text, selected) {
-        val range = selected
-        if (range == null || range.first < 0 || range.last >= paragraph.text.length) {
+    val shown = remember(paragraph.text, selected, highlights) {
+        val painted = buildList {
+            highlights.forEach { add(it) }
+            selected?.let { add(it) }
+        }.filter { it.first >= 0 && it.last < paragraph.text.length && it.first <= it.last }
+        if (painted.isEmpty()) {
             AnnotatedString(paragraph.text)
         } else {
             buildAnnotatedString {
                 append(paragraph.text)
-                addStyle(SpanStyle(background = highlight), range.first, range.last + 1)
+                painted.forEach { range ->
+                    addStyle(SpanStyle(background = highlight), range.first, range.last + 1)
+                }
             }
         }
     }
