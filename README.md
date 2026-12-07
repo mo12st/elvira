@@ -1,11 +1,10 @@
 # Elvira
 
-A quiet, local-first reading app for Android, built for one reader and kept in a private
-repository. Your books stay on your phone: Elvira keeps a shelf of the EPUB, PDF and TXT files
+A quiet, local-first reading app for Android. Your books stay on your phone: Elvira keeps a shelf of the EPUB, PDF and TXT files
 you already own, reads their details out of the files themselves, reads them on the same
 screen, and keeps what you look up and what you keep while reading.
 
-Current build: **0.7.9** (versionCode 20). Android 8.0 and newer (minSdk 26, targetSdk 34),
+Current build: **0.7.10** (versionCode 21). Android 8.0 and newer (minSdk 26, targetSdk 34),
 arm64 phones. Package `com.paperink`.
 
 ## What it does
@@ -41,7 +40,7 @@ arm64 phones. Package `com.paperink`.
 - **Contents sheet**: chapters for an EPUB, pages and the whole-book OCR job for a PDF.
 - **Settings**: the reading folder and the reading controls, in both languages.
 
-### The knowledge layer (0.7.9)
+### The knowledge layer
 
 - **Lookup**: a selected word gets its meanings from Wiktionary in the sheet that also
   translates it. This is the only thing that leaves the phone on your behalf: one word, and
@@ -153,3 +152,10 @@ the SIL Open Font License 1.1; the licence text and the copyright lines are in
 `core/designsystem/OFL.txt` and `core/designsystem/FONTS.md`.
 
 Version history is in `RELEASE_NOTES.md`.
+
+## Licence
+
+There is no licence file in this repository yet, so the default applies: the code is
+copyright its author and all rights are reserved. Reading it, building it for yourself and
+learning from it are fine; redistributing it or shipping it as your own is not. If you want a
+permissive licence on it, say so and one will be added.

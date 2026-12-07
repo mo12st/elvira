@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased (0.7.10)
+## v0.7.10, 8 December 2026
 
 - **Kept quotes paint on the page.** Reopening a book finds each kept quote by its own words at
   the place it was kept and tints it; when the text no longer matches, nothing is painted and
