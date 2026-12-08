@@ -5,9 +5,11 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.TranslatorOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -59,8 +61,12 @@ class TranslationService(context: Context) {
     }
 
     /**
-     * Translates [text] into [target], fetching the model first when it is not here yet.
-     * [allowDownload] is false until the person has agreed to the download on Wi-Fi.
+     * Translates [text] into [target].
+     *
+     * A model download needs both things at once: the person's agreement, and a Wi-Fi connection.
+     * Neither one alone is enough, so a book cannot spend his data because he once agreed, and
+     * cannot fetch a model because he happened to be on Wi-Fi when he did not agree. When the
+     * models are already on the phone, translating works offline with no network at all.
      */
     suspend fun translate(text: String, target: String, allowDownload: Boolean): TranslationOutcome {
         if (text.isBlank()) return TranslationOutcome.Failed
@@ -68,7 +74,6 @@ class TranslationService(context: Context) {
         val source = TranslateLanguage.fromLanguageTag(sourceCode) ?: return TranslationOutcome.Failed
         val destination = TranslateLanguage.fromLanguageTag(target) ?: TranslateLanguage.ENGLISH
         if (source == destination) return TranslationOutcome.SameLanguage
-        if (!allowDownload && !isOnWifi()) return TranslationOutcome.NeedsDownload
 
         val options = TranslatorOptions.Builder()
             .setSourceLanguage(source)
@@ -76,14 +81,31 @@ class TranslationService(context: Context) {
             .build()
         val translator = Translation.getClient(options)
         return try {
-            val conditions = DownloadConditions.Builder().build()
-            translator.downloadModelIfNeeded(conditions).awaitTask()
+            if (!modelsAreHere(source, destination)) {
+                // Consent and Wi-Fi are both required before anything is fetched.
+                if (!allowDownload || !isOnWifi()) return TranslationOutcome.NeedsDownload
+                val conditions = DownloadConditions.Builder().build()
+                translator.downloadModelIfNeeded(conditions).awaitTask()
+            }
             val translated = translator.translate(text).awaitTask()
             TranslationOutcome.Done(translated, source, destination)
         } catch (_: Throwable) {
             TranslationOutcome.Failed
         } finally {
             runCatching { translator.close() }
+        }
+    }
+
+    /** True when both the source and the target models are already on the phone. */
+    private suspend fun modelsAreHere(source: String, destination: String): Boolean {
+        val manager = RemoteModelManager.getInstance()
+        return try {
+            val from = manager.isModelDownloaded(TranslateRemoteModel.Builder(source).build()).awaitTask()
+            val to = manager.isModelDownloaded(TranslateRemoteModel.Builder(destination).build()).awaitTask()
+            from && to
+        } catch (_: Throwable) {
+            // Not knowing is treated as "not here", so the download path keeps its two gates.
+            false
         }
     }
 }
