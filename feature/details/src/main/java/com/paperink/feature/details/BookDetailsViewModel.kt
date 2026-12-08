@@ -7,6 +7,7 @@ import com.paperink.core.data.repo.BookRepository
 import com.paperink.core.data.repo.CollectionRepository
 import com.paperink.core.data.repo.LibraryImporter
 import com.paperink.core.model.ReadingStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class Draft(
     val editingReview: Boolean = false,
@@ -49,11 +51,15 @@ class BookDetailsViewModel(
         viewModelScope.launch {
             val book = books.observeBook(bookId).filterNotNull().first()
             if (book.author.isNotBlank() && book.description.isNotBlank()) return@launch
-            val found = outside.lookUp(
-                isbn = book.isbn.takeIf { it.isNotBlank() },
-                title = book.title,
-                author = book.author,
-            ) ?: return@launch
+            // The request blocks, so it runs off the main thread: on it, Android would refuse the
+            // call outright and the lookup would never fill anything.
+            val found = withContext(Dispatchers.IO) {
+                outside.lookUp(
+                    isbn = book.isbn.takeIf { it.isNotBlank() },
+                    title = book.title,
+                    author = book.author,
+                )
+            } ?: return@launch
             val current = books.getBook(bookId) ?: return@launch
             val authorFromOutside = current.author.isBlank() && !found.author.isNullOrBlank()
             val blurbFromOutside = current.description.isBlank() && !found.blurb.isNullOrBlank()
