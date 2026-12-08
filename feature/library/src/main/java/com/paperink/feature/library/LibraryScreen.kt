@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -509,6 +511,14 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(palette.hairline))
 }
 
+/**
+ * What the shelf is filtered by.
+ *
+ * The chips wrap onto a second line instead of scrolling sideways. A scrolling row always cuts
+ * a pill in half at the edge, which is what he saw on his phone; wrapping shows every choice
+ * whole, and the row only takes the extra height when there is something extra to show.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterRow(
     current: ReadingStatus?,
@@ -517,20 +527,19 @@ private fun FilterRow(
     junkCount: Int,
     onFilter: (ReadingStatus?, LibraryScope) -> Unit,
 ) {
-    val palette = PaperTheme.palette
-    Box {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            PaperChip(
-                label = stringResource(R.string.library_filter_all),
-                selected = scope == LibraryScope.READABLE && current == null,
-                onClick = { onFilter(null, LibraryScope.READABLE) },
-            )
-        }
-        items(ReadingStatus.entries.toList()) { status ->
+        PaperChip(
+            label = stringResource(R.string.library_filter_all),
+            selected = scope == LibraryScope.READABLE && current == null,
+            onClick = { onFilter(null, LibraryScope.READABLE) },
+        )
+        ReadingStatus.entries.forEach { status ->
             PaperChip(
                 label = statusLabel(status),
                 selected = scope == LibraryScope.READABLE && current == status,
@@ -540,46 +549,21 @@ private fun FilterRow(
         // A scan is a book with a cost, so it sits on the shelf like any other and this chip is
         // how he takes it out of the way when he wants the plain text ones alone.
         if (scanCount > 0) {
-            item {
-                PaperChip(
-                    label = stringResource(R.string.library_filter_scans, scanCount),
-                    selected = scope == LibraryScope.SCANS,
-                    onClick = { onFilter(null, LibraryScope.SCANS) },
-                )
-            }
+            PaperChip(
+                label = stringResource(R.string.library_filter_scans, scanCount),
+                selected = scope == LibraryScope.SCANS,
+                onClick = { onFilter(null, LibraryScope.SCANS) },
+            )
         }
         // Files that cannot be read at all are recorded, not deleted, and this chip is the only
         // way to them. It appears only when there is something to see.
         if (junkCount > 0) {
-            item {
-                PaperChip(
-                    label = stringResource(R.string.library_filter_junk, junkCount),
-                    selected = scope == LibraryScope.JUNK,
-                    onClick = { onFilter(null, LibraryScope.JUNK) },
-                )
-            }
+            PaperChip(
+                label = stringResource(R.string.library_filter_junk, junkCount),
+                selected = scope == LibraryScope.JUNK,
+                onClick = { onFilter(null, LibraryScope.JUNK) },
+            )
         }
-    }
-    // The row scrolls; this edge fade says so instead of cutting a pill in half. The gradient
-    // has to run the other way in Arabic, or it fades inwards and leaves the cut pill showing at
-    // the very edge, which is exactly what it looked like on his phone.
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
-        androidx.compose.ui.unit.LayoutDirection.Rtl
-    Box(
-        Modifier
-            .align(Alignment.CenterEnd)
-            .width(52.dp)
-            .height(44.dp)
-            .background(
-                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    if (rtl) {
-                        listOf(palette.background, palette.background.copy(alpha = 0f))
-                    } else {
-                        listOf(palette.background.copy(alpha = 0f), palette.background)
-                    },
-                ),
-            ),
-    )
     }
 }
 
