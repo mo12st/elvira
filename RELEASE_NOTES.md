@@ -22,6 +22,21 @@ passage is one note rather than two lists mentioning the same page.
 - Database v11, one nullable column. The migration is tested against a database file written by
   0.7.10 itself, including a note already written on a passage.
 
+The shelf, from his own screenshot of 0.7.10:
+
+- **Only files the reader can open become books.** Import refuses anything that is not an EPUB, a
+  PDF or a TXT, whichever way it arrives. Both scans already filtered by extension; the hole was
+  the import itself, which accepted any file, so a saved web page could land on the shelf with its
+  filename for a title.
+- **A library built by an earlier version is cleared once** of rows whose file Elvira cannot open.
+  Only those: a book added by hand has no file and is left alone, and so is every EPUB, PDF and TXT.
+  The file itself stays on the phone.
+- **The filter row stops slicing a chip at the edge.** Its fade was drawn the wrong way round in
+  Arabic, so it faded inwards and left the cut pill showing at the very edge. It follows the reading
+  direction now.
+- **The count is the count.** With a filter or a search on, the header says how many books are on
+  screen instead of the size of the whole library.
+
 ## v0.7.10, 8 December 2026
 
 - **Kept quotes paint on the page.** Reopening a book finds each kept quote by its own words at
