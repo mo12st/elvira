@@ -271,7 +271,7 @@
     <string name="reader_translate_title">Translation</string>
     <string name="reader_translate_busy">Translating on this phone</string>
     <string name="reader_translate_same">This text is already in the app\'s language.</string>
-    <string name="reader_translate_wifi">The language model has to be downloaded once, about 30 MB. Connect to Wi-Fi, then try again.</string>
+    <string name="reader_translate_wifi">This language pair needs its model once, about 30 MB, and only the model is downloaded: the text never leaves the phone. Connect to Wi-Fi, then try again to download it.</string>
     <string name="reader_translate_failed">The translation did not come back. Try again.</string>
     <string name="reader_translate_close">Close</string>
     <string name="scan_report_read_phone">Read this phone: %1$d files, %2$d books</string>

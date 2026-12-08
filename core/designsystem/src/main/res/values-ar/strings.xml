@@ -279,7 +279,7 @@
     <string name="reader_translate_title">الترجمة</string>
     <string name="reader_translate_busy">تُترجم على هذا الهاتف</string>
     <string name="reader_translate_same">هذا النص باللغة نفسها التي يعمل بها التطبيق.</string>
-    <string name="reader_translate_wifi">يجب تنزيل نموذج اللغة مرة واحدة، نحو ٣٠ ميغابايت. اتصل بشبكة واي فاي ثم أعد المحاولة.</string>
+    <string name="reader_translate_wifi">هذه اللغة تحتاج نموذجها مرة واحدة، نحو ٣٠ ميغابايت، والنموذج وحده هو ما ينزل: النص لا يخرج من الموبايل. اتصل بشبكة واي فاي ثم أعد المحاولة لتنزيله.</string>
     <string name="reader_translate_failed">لم تصل الترجمة. أعد المحاولة.</string>
     <string name="reader_translate_close">إغلاق</string>
     <string name="scan_report_read_phone">قُرأ الموبايل: %1$d ملف، %2$d كتب</string>
