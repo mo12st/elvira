@@ -204,18 +204,13 @@ class MetadataExtractor(private val context: Context) {
         null
     }
 
-    /** A zip is an EPUB only when it carries documents; a plain archive is not a book. */
+    /**
+     * A zip is an EPUB only when it is really one: the container, the package document it names,
+     * its metadata, manifest and spine, and a spine document that exists in the archive. A zip
+     * with an HTML file in it is not a book.
+     */
     private fun isReadableEpub(file: File): Boolean = try {
-        ZipFile(file).use { zip ->
-            var documents = 0
-            var container = false
-            for (entry in zip.entries()) {
-                val name = entry.name.lowercase()
-                if (name == "meta-inf/container.xml") container = true
-                if (name.endsWith(".xhtml") || name.endsWith(".html") || name.endsWith(".htm")) documents++
-            }
-            container || documents > 0
-        }
+        ZipFile(file).use { EpubStructure.validate(it) }
     } catch (_: Throwable) {
         false
     }
