@@ -4,7 +4,7 @@ A quiet, local-first reading app for Android. Your books stay on your phone: Elv
 you already own, reads their details out of the files themselves, reads them on the same
 screen, and keeps what you look up and what you keep while reading.
 
-Current build: **0.7.10** (versionCode 21). Android 8.0 and newer (minSdk 26, targetSdk 34),
+Current build: **0.7.11** (versionCode 22). Android 8.0 and newer (minSdk 26, targetSdk 34),
 arm64 phones. Package `com.paperink`.
 
 ## What it does
@@ -48,13 +48,15 @@ arm64 phones. Package `com.paperink`.
   `LookupRules.singleWord`, which refuses anything with a space in it before a request is even
   built, and a test asserts the fetch never fires for a passage.
 - **Vocabulary**: every lookup is kept, with the word, the book it came from, the page, how
-  many times you looked it up, and its meanings. It grows on its own from what you look up.
+  many times you looked it up, and its meanings. It grows on its own from what you look up, and
+  a word can be looked up from the vocabulary screen itself when no book is open.
 - **Quotes**: keep a passage from the reader; the archive lists every kept quote with the book
   and page, and each one can be copied, annotated or removed.
 - **Kept quotes paint on the page.** Reopening a book finds each kept quote by its own words
   at the place it was kept, and tints it. If the text no longer matches, nothing is painted.
 - **Notes**: free-standing notes, written from the reader's pencil or from settings, listed
-  with their date. They are yours, not attached to a book.
+  with their date. A note written on a kept passage is the same note in both places: the
+  archive and the notes list show one row, and removing the passage leaves the note standing.
 
 Everything is in Arabic and English, right-to-left and left-to-right, with the language chosen
 in settings or followed from the phone.

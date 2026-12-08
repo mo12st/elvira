@@ -1,5 +1,27 @@
 # Release notes
 
+## v0.7.11, 8 December 2026
+
+The knowledge layer finished: a word can be looked up with no book open, and a note written on a
+passage is one note rather than two lists mentioning the same page.
+
+- **Look up a word without a book.** The vocabulary screen has the field now. One word goes to the
+  dictionary and comes back with its meanings and their parts of speech; a passage is refused
+  before a request is built, and the screen says so. A word looked up there joins the vocabulary
+  with no book and no page, and the row says that rather than leaving a blank.
+- **One note for a passage.** The note written on a kept quote lives in the notes table and the
+  quote points at it, so the archive and the notes list show the same words and either place edits
+  the same row. Removing a quote keeps the note as a free note; those are his words about a
+  passage that is gone, and losing them would be losing the one thing he cannot retype from the
+  book.
+- **A note says where it stands.** A note on a passage is marked as such, and a note with no book
+  says so plainly instead of showing an empty line.
+- **Direction follows the words.** An English note or an English passage inside the Arabic lists
+  now reads left to right and ends its full stop where its language puts it, while the row itself
+  stays right to left.
+- Database v11, one nullable column. The migration is tested against a database file written by
+  0.7.10 itself, including a note already written on a passage.
+
 ## v0.7.10, 8 December 2026
 
 - **Kept quotes paint on the page.** Reopening a book finds each kept quote by its own words at
