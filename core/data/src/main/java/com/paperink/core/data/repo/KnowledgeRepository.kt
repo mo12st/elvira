@@ -1,6 +1,8 @@
 package com.paperink.core.data.repo
 
 import com.paperink.core.data.db.KnowledgeDao
+import com.paperink.core.data.db.NoteDao
+import com.paperink.core.data.db.NoteEntity
 import com.paperink.core.data.db.QuoteEntity
 import com.paperink.core.data.db.VocabularyEntity
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +14,10 @@ import kotlinx.coroutines.flow.Flow
  * of his own reading without him filing anything. A passage is recorded only when he asks for it,
  * because keeping a quote is a decision.
  */
-class KnowledgeRepository(private val dao: KnowledgeDao) {
+class KnowledgeRepository(
+    private val dao: KnowledgeDao,
+    private val noteDao: NoteDao,
+) {
 
     fun vocabulary(): Flow<List<VocabularyEntity>> = dao.observeVocabulary()
 
@@ -103,7 +108,55 @@ class KnowledgeRepository(private val dao: KnowledgeDao) {
         )
     }
 
-    suspend fun updateQuoteNote(id: Long, note: String) = dao.updateQuoteNote(id, note.trim())
+    /** The note written on each kept passage, so the archive and the notes list show one note. */
+    fun notesOnQuotes(): Flow<List<NoteEntity>> = noteDao.observeOnQuotes()
 
-    suspend fun removeQuote(id: Long) = dao.deleteQuote(id)
+    /**
+     * Writes the note on a passage.
+     *
+     * There is one note per passage: it is written on the first word, rewritten after that, and
+     * removed when he empties it. Nothing is copied into the quote, so the text in the archive and
+     * the text in the notes list cannot drift apart.
+     */
+    suspend fun saveQuoteNote(
+        quoteId: Long,
+        bookId: Long,
+        bookTitle: String,
+        position: Int,
+        positionKind: String,
+        note: String,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val clean = note.trim()
+        val existing = noteDao.forQuote(quoteId)
+        when {
+            clean.isEmpty() && existing != null -> noteDao.delete(existing.id)
+            clean.isEmpty() -> Unit
+            existing == null -> noteDao.insert(
+                NoteEntity(
+                    bookId = bookId,
+                    bookTitle = bookTitle,
+                    text = clean,
+                    position = position,
+                    positionKind = positionKind,
+                    createdAt = now,
+                    updatedAt = now,
+                    quoteId = quoteId,
+                ),
+            )
+            else -> noteDao.updateText(existing.id, clean, now)
+        }
+    }
+
+    /**
+     * Removes a kept passage.
+     *
+     * The note he wrote on it is not a copy and is not thrown away with it: the note is unhooked
+     * first and stands as a free note, because those are his own words about a passage that is
+     * gone, and losing them would be losing the only thing here he cannot retype from the book.
+     */
+    suspend fun removeQuote(id: Long) {
+        noteDao.detachFromQuote(id)
+        dao.deleteQuote(id)
+    }
 }

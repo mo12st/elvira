@@ -27,6 +27,7 @@ class NoteRepository(private val dao: NoteDao) {
         bookTitle: String = "",
         position: Int = 0,
         positionKind: String = VocabularyEntity.POSITION_NONE,
+        quoteId: Long? = null,
         now: Long = System.currentTimeMillis(),
     ): Long {
         val clean = text.trim()
@@ -40,6 +41,7 @@ class NoteRepository(private val dao: NoteDao) {
                 positionKind = positionKind,
                 createdAt = now,
                 updatedAt = now,
+                quoteId = quoteId,
             ),
         )
     }

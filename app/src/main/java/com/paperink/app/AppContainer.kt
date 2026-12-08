@@ -36,7 +36,7 @@ class AppContainer(context: Context) {
     val books = BookRepository(database.bookDao())
 
     /** The words he looked up and the passages he kept: his own reading, kept on this phone. */
-    val knowledge = KnowledgeRepository(database.knowledgeDao())
+    val knowledge = KnowledgeRepository(database.knowledgeDao(), database.noteDao())
 
     /** Notes he writes himself, apart from the passages he keeps. */
     val notes = NoteRepository(database.noteDao())

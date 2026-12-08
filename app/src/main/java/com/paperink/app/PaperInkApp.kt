@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.Density
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -43,6 +46,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.paperink.core.data.online.Definition
+import com.paperink.core.data.translate.LookupRules
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.navigation.compose.rememberNavController
 import com.paperink.core.data.prefs.AppPreferences
 import com.paperink.core.designsystem.R
@@ -401,7 +408,54 @@ fun PaperInkApp(container: AppContainer) {
                 composable(Routes.VOCABULARY) {
                     val words by container.knowledge.vocabulary()
                         .collectAsStateWithLifecycle(initialValue = emptyList())
+                    var lookupWord by remember { mutableStateOf("") }
+                    var lookingUp by remember { mutableStateOf(false) }
+                    var lookedUp by remember { mutableStateOf<String?>(null) }
+                    var refused by remember { mutableStateOf(false) }
+                    var senses by remember { mutableStateOf<List<Definition>>(emptyList()) }
                     VocabularyScreen(
+                        lookup = VocabularyLookup(
+                            word = lookupWord,
+                            busy = lookingUp,
+                            lookedUp = lookedUp,
+                            refused = refused,
+                            senses = senses,
+                        ),
+                        onWordChange = {
+                            lookupWord = it
+                            refused = false
+                        },
+                        onLookup = {
+                            // The gate is the same one the reader uses: one word, checked before
+                            // a request exists, so a pasted passage never leaves the phone.
+                            val term = LookupRules.singleWord(lookupWord)
+                            if (term == null) {
+                                refused = true
+                                lookedUp = null
+                                senses = emptyList()
+                            } else {
+                                scope.launch {
+                                    lookingUp = true
+                                    refused = false
+                                    val language = LookupRules.scriptLanguage(term).ifBlank { "en" }
+                                    val found = withContext(Dispatchers.IO) {
+                                        container.dictionary.define(term, language)
+                                    }
+                                    lookingUp = false
+                                    senses = found
+                                    lookedUp = term
+                                    if (found.isNotEmpty()) {
+                                        withContext(Dispatchers.IO) {
+                                            container.knowledge.recordLookup(
+                                                term = term,
+                                                language = language,
+                                                translation = found.first().meaning,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         words = words.map {
                             VocabularyItem(
                                 id = it.id,
@@ -425,6 +479,11 @@ fun PaperInkApp(container: AppContainer) {
                 composable(Routes.QUOTES) {
                     val quotes by container.knowledge.quotes()
                         .collectAsStateWithLifecycle(initialValue = emptyList())
+                    // One note per passage, read from the notes table, so the archive and the
+                    // notes list show the same words and neither can drift from the other.
+                    val quoteNotes by container.knowledge.notesOnQuotes()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val noteByQuote = quoteNotes.associateBy { it.quoteId }
                     QuotesScreen(
                         quotes = quotes.map {
                             QuoteItem(
@@ -433,7 +492,7 @@ fun PaperInkApp(container: AppContainer) {
                                 bookTitle = it.bookTitle,
                                 bookAuthor = it.bookAuthor,
                                 text = it.text,
-                                note = it.note,
+                                note = noteByQuote[it.id]?.text.orEmpty(),
                                 position = it.position,
                                 positionKind = it.positionKind,
                             )
@@ -442,7 +501,16 @@ fun PaperInkApp(container: AppContainer) {
                             navController.navigate(Routes.reader(quote.bookId, quote.position))
                         },
                         onNote = { quote, note ->
-                            scope.launch { container.knowledge.updateQuoteNote(quote.id, note) }
+                            scope.launch {
+                                container.knowledge.saveQuoteNote(
+                                    quoteId = quote.id,
+                                    bookId = quote.bookId,
+                                    bookTitle = quote.bookTitle,
+                                    position = quote.position,
+                                    positionKind = quote.positionKind,
+                                    note = note,
+                                )
+                            }
                         },
                         onDelete = { quote -> scope.launch { container.knowledge.removeQuote(quote.id) } },
                         onBack = { navController.popBackStack() },
@@ -462,6 +530,7 @@ fun PaperInkApp(container: AppContainer) {
                                 position = it.position,
                                 positionKind = it.positionKind,
                                 createdAt = it.createdAt,
+                                quoteId = it.quoteId,
                             )
                         },
                         onOpen = { note ->

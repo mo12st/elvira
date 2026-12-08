@@ -29,7 +29,7 @@ class KnowledgeRepositoryTest {
         db = Room.inMemoryDatabaseBuilder(context, PaperDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        repo = KnowledgeRepository(db.knowledgeDao())
+        repo = KnowledgeRepository(db.knowledgeDao(), db.noteDao())
     }
 
     @After
@@ -101,11 +101,19 @@ class KnowledgeRepositoryTest {
         val quotes = repo.quotes().first()
         assertEquals(1, quotes.size)
         assertEquals("a passage he kept", quotes[0].text)
-        assertEquals("why it mattered", quotes[0].note)
         assertEquals(12, quotes[0].position)
 
-        repo.updateQuoteNote(id, "a better note")
-        assertEquals("a better note", repo.quotes().first()[0].note)
+        // The note written on a passage is a real note, and the passage only points at it.
+        repo.saveQuoteNote(id, 3L, "A Book", 12, VocabularyEntity.POSITION_OFFSET, "why it mattered", now = 600L)
+        val written = repo.notesOnQuotes().first()
+        assertEquals(1, written.size)
+        assertEquals("why it mattered", written[0].text)
+        assertEquals(id, written[0].quoteId)
+
+        repo.saveQuoteNote(id, 3L, "A Book", 12, VocabularyEntity.POSITION_OFFSET, "a better note", now = 700L)
+        val rewritten = repo.notesOnQuotes().first()
+        assertEquals(1, rewritten.size)
+        assertEquals("a better note", rewritten[0].text)
 
         repo.removeQuote(id)
         assertTrue(repo.quotes().first().isEmpty())
@@ -116,5 +124,44 @@ class KnowledgeRepositoryTest {
         val id = repo.saveQuote(1L, "A Book", "A. Reader", "   ", now = 1L)
         assertEquals(0L, id)
         assertTrue(repo.quotes().first().isEmpty())
+    }
+
+    @Test
+    fun `the note on a passage survives the passage being removed`() = runBlocking {
+        val id = repo.saveQuote(3L, "A Book", "A. Reader", "a passage he kept", now = 1L)
+        repo.saveQuoteNote(id, 3L, "A Book", 0, VocabularyEntity.POSITION_NONE, "what I thought", now = 2L)
+
+        repo.removeQuote(id)
+
+        assertTrue(repo.quotes().first().isEmpty())
+        val notes = db.noteDao().observeAll().first()
+        assertEquals(1, notes.size)
+        assertEquals("what I thought", notes[0].text)
+        assertEquals(null, notes[0].quoteId)
+        assertEquals("A Book", notes[0].bookTitle)
+    }
+
+    @Test
+    fun `emptying the note on a passage removes the note and leaves the passage`() = runBlocking {
+        val id = repo.saveQuote(3L, "A Book", "A. Reader", "a passage he kept", now = 1L)
+        repo.saveQuoteNote(id, 3L, "A Book", 0, VocabularyEntity.POSITION_NONE, "first thought", now = 2L)
+        repo.saveQuoteNote(id, 3L, "A Book", 0, VocabularyEntity.POSITION_NONE, "   ", now = 3L)
+
+        assertEquals(1, repo.quotes().first().size)
+        assertTrue(db.noteDao().observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun `a note he writes himself is not touched when a passage is removed`() = runBlocking {
+        val notes = NoteRepository(db.noteDao())
+        notes.add("a free note", now = 1L)
+        val quoteId = repo.saveQuote(3L, "A Book", "A. Reader", "a passage", now = 2L)
+
+        repo.removeQuote(quoteId)
+
+        val left = db.noteDao().observeAll().first()
+        assertEquals(1, left.size)
+        assertEquals("a free note", left[0].text)
+        assertEquals(null, left[0].quoteId)
     }
 }

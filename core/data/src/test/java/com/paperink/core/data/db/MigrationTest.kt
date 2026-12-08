@@ -24,12 +24,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [33])
 class MigrationTest {
 
-    private fun installOldDatabase(context: Context): File {
+    private fun installOldDatabase(context: Context, name: String = "paper-ink-v8.db"): File {
         val target = context.getDatabasePath("paper-ink.db")
         target.parentFile?.mkdirs()
         target.delete()
-        val resource = javaClass.classLoader!!.getResourceAsStream("paper-ink-v8.db")
-            ?: error("paper-ink-v8.db is missing from the test resources")
+        val resource = javaClass.classLoader!!.getResourceAsStream(name)
+            ?: error("$name is missing from the test resources")
         resource.use { input -> target.outputStream().use { input.copyTo(it) } }
         return target
     }
@@ -85,6 +85,53 @@ class MigrationTest {
             )
             assertTrue(noteId > 0L)
             assertEquals(1, db.noteDao().observeAll().first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * A library written by 0.7.10 itself.
+     *
+     * `paper-ink-v10.db` was produced by running that build's own database code, not by describing
+     * it: it holds a book, a kept passage with a note written on it, a note with no passage, and a
+     * looked-up word. The migration has to move that note onto the passage without losing it, and
+     * leave the free note alone.
+     */
+    @Test
+    fun `a library from the last release keeps its notes and links the one written on a passage`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        installOldDatabase(context, "paper-ink-v10.db")
+
+        val db = PaperDatabase.build(context)
+        try {
+            val books = db.bookDao().all()
+            assertEquals(1, books.size)
+            assertEquals("Kept Book", books[0].title)
+
+            val quotes = db.knowledgeDao().observeQuotes().first()
+            assertEquals(1, quotes.size)
+            // The note text moved into the notes table; the passage keeps only the link.
+            assertEquals("", quotes[0].note)
+
+            val notes = db.noteDao().observeAll().first()
+            assertEquals(2, notes.size)
+            val onQuote = notes.first { it.quoteId != null }
+            assertEquals(quotes[0].id, onQuote.quoteId)
+            assertEquals("what I thought of it", onQuote.text)
+            assertEquals("Kept Book", onQuote.bookTitle)
+
+            val free = notes.first { it.quoteId == null }
+            assertEquals("a note he wrote", free.text)
+
+            assertEquals("melancholy", db.knowledgeDao().observeVocabulary().first()[0].term)
+
+            // And the link behaves: the note written on a passage outlives the passage.
+            db.noteDao().detachFromQuote(quotes[0].id)
+            db.knowledgeDao().deleteQuote(quotes[0].id)
+            val left = db.noteDao().observeAll().first()
+            assertEquals(2, left.size)
+            assertTrue(left.all { it.quoteId == null })
         } finally {
             db.close()
         }

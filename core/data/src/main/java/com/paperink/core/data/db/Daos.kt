@@ -167,9 +167,6 @@ interface KnowledgeDao {
     @Insert
     suspend fun insertQuote(quote: QuoteEntity): Long
 
-    @Query("UPDATE quotes SET note = :note WHERE id = :id")
-    suspend fun updateQuoteNote(id: Long, note: String)
-
     @Query("DELETE FROM quotes WHERE id = :id")
     suspend fun deleteQuote(id: Long)
 }
@@ -193,4 +190,18 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** The notes written on kept passages, so the quote archive can show the same one note. */
+    @Query("SELECT * FROM notes WHERE quoteId IS NOT NULL")
+    fun observeOnQuotes(): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE quoteId = :quoteId LIMIT 1")
+    suspend fun forQuote(quoteId: Long): NoteEntity?
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun byId(id: Long): NoteEntity?
+
+    /** Unhooks a note from a passage that is going away, so the note itself survives. */
+    @Query("UPDATE notes SET quoteId = NULL WHERE quoteId = :quoteId")
+    suspend fun detachFromQuote(quoteId: Long)
 }

@@ -161,4 +161,12 @@ data class NoteEntity(
     val positionKind: String = VocabularyEntity.POSITION_NONE,
     val createdAt: Long,
     val updatedAt: Long,
+    /**
+     * The passage this note was written on, when it was written on one.
+     *
+     * A note on a passage is one note, not a copy: it is the same row whether he opens it from the
+     * quote archive or from the notes list. It is not a foreign key, because the note outlives the
+     * passage: deleting a quote clears this and leaves the words he wrote standing on their own.
+     */
+    val quoteId: Long? = null,
 )

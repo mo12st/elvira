@@ -31,6 +31,7 @@ import com.paperink.app.ProfileScreen
 import com.paperink.app.ProfileState
 import com.paperink.app.NoteItem
 import com.paperink.app.NotesScreen
+import com.paperink.app.VocabularyLookup
 import com.paperink.app.QuoteItem
 import com.paperink.app.QuotesScreen
 import com.paperink.app.SettingsScreen
@@ -479,7 +480,53 @@ class PaperScreens {
                 lookups = 1,
             ),
         )
-        shoot("vocabulary") { _ -> VocabularyScreen(words = words, onOpen = {}, onDelete = {}, onBack = {}) }
+        shoot("vocabulary") { _ ->
+            VocabularyScreen(
+                words = words,
+                lookup = VocabularyLookup(),
+                onWordChange = {},
+                onLookup = {},
+                onOpen = {},
+                onDelete = {},
+                onBack = {},
+            )
+        }
+    }
+
+    /** A word looked up from the vocabulary screen itself, with the meanings it gave back. */
+    @Test
+    fun vocabularyLookupScreen() {
+        val words = listOf(
+            VocabularyItem(
+                id = 1L,
+                bookId = 3L,
+                term = "curious",
+                translation = "متشوق للمعرفة",
+                bookTitle = "Alice's Adventures in Wonderland",
+                position = 4,
+                positionKind = "page",
+                lookups = 3,
+            ),
+        )
+        val lookup = VocabularyLookup(
+            word = "melancholy",
+            lookedUp = "melancholy",
+            senses = listOf(
+                com.paperink.core.data.online.Definition("noun", "سواد المزاج، حزن بلا سبب ظاهر"),
+                com.paperink.core.data.online.Definition("adjective", "كئيب، يبعث على الحزن"),
+            ),
+        )
+        shoot("vocabulary_lookup") { _ ->
+            VocabularyScreen(
+                words = words,
+                lookup = lookup,
+                onWordChange = {},
+                onLookup = {},
+                onOpen = {},
+                onDelete = {},
+                onBack = {},
+            )
+        }
     }
 
 
@@ -495,6 +542,7 @@ class PaperScreens {
                 position = 6,
                 positionKind = "page",
                 createdAt = 1_763_000_000_000L,
+                quoteId = 7L,
             ),
             NoteItem(
                 id = 2L,

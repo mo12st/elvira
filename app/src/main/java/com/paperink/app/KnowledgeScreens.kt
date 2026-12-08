@@ -1,6 +1,8 @@
 package com.paperink.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +29,11 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import com.paperink.core.data.online.Definition
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.Eyebrow
 import com.paperink.core.designsystem.component.IconBack
@@ -58,6 +62,22 @@ data class NoteItem(
     val position: Int,
     val positionKind: String,
     val createdAt: Long,
+    /** The passage it was written on, when it was written on one. */
+    val quoteId: Long? = null,
+)
+
+/**
+ * What the lookup field on the vocabulary screen is doing right now.
+ *
+ * It is handed to the screen rather than kept inside it, so the network call and the record it
+ * leaves behind stay in one place and the screen stays something that can be rendered in a test.
+ */
+data class VocabularyLookup(
+    val word: String = "",
+    val busy: Boolean = false,
+    val lookedUp: String? = null,
+    val refused: Boolean = false,
+    val senses: List<Definition> = emptyList(),
 )
 
 /**
@@ -98,6 +118,9 @@ data class QuoteItem(
 @Composable
 fun VocabularyScreen(
     words: List<VocabularyItem>,
+    lookup: VocabularyLookup,
+    onWordChange: (String) -> Unit,
+    onLookup: () -> Unit,
     onOpen: (VocabularyItem) -> Unit,
     onDelete: (VocabularyItem) -> Unit,
     onBack: () -> Unit,
@@ -105,6 +128,7 @@ fun VocabularyScreen(
     val palette = PaperTheme.palette
     Column(Modifier.fillMaxSize().background(palette.background)) {
         KnowledgeHeader(title = stringResource(R.string.vocabulary_title), onBack = onBack)
+        LookupField(lookup = lookup, onWordChange = onWordChange, onLookup = onLookup)
         if (words.isEmpty()) {
             Text(
                 text = stringResource(R.string.vocabulary_empty),
@@ -120,6 +144,92 @@ fun VocabularyScreen(
             }
         }
     }
+}
+
+/**
+ * The one place a word can be looked up without a book open.
+ *
+ * It sends the word and nothing else, and it cannot send more than one: the field hands whatever
+ * is in it to `LookupRules.singleWord`, which refuses anything with a space in it before a request
+ * exists. The refusal is said on screen rather than swallowed, so a passage pasted here is
+ * answered with a sentence instead of silence.
+ */
+@Composable
+private fun LookupField(
+    lookup: VocabularyLookup,
+    onWordChange: (String) -> Unit,
+    onLookup: () -> Unit,
+) {
+    val palette = PaperTheme.palette
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = lookup.word,
+                onValueChange = onWordChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.vocabulary_lookup_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onLookup() }),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.vocabulary_lookup_action),
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.accent,
+                modifier = Modifier
+                    .clickable(enabled = !lookup.busy) { onLookup() }
+                    .padding(start = 14.dp, top = 6.dp, bottom = 6.dp),
+            )
+        }
+        when {
+            lookup.refused -> Muted(stringResource(R.string.vocabulary_lookup_refused), palette.inkMuted)
+            lookup.busy -> Muted(stringResource(R.string.vocabulary_lookup_busy), palette.inkMuted)
+            lookup.lookedUp != null && lookup.senses.isEmpty() ->
+                Muted(stringResource(R.string.vocabulary_lookup_empty), palette.inkMuted)
+        }
+        if (!lookup.busy && lookup.senses.isNotEmpty()) {
+            val term = lookup.lookedUp.orEmpty()
+            Text(
+                text = term,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.ink,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            lookup.senses.take(4).forEach { sense ->
+                if (sense.partOfSpeech.isNotBlank()) {
+                    Text(
+                        text = sense.partOfSpeech,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.accent,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                Text(
+                    text = sense.meaning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.ink,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Muted(stringResource(R.string.vocabulary_lookup_kept), palette.inkMuted)
+        }
+    }
+}
+
+@Composable
+private fun Muted(text: String, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 @Composable
@@ -349,6 +459,23 @@ fun NotesScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.inkMuted,
                                 modifier = Modifier.padding(top = 8.dp),
+                            )
+                        } else {
+                            // A note with no book behind it says so, rather than leaving a gap
+                            // where the others name a book and a page.
+                            Text(
+                                text = stringResource(R.string.notes_no_book),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.inkMuted,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                        if (note.quoteId != null) {
+                            Text(
+                                text = stringResource(R.string.notes_on_quote),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.accent,
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                         Row(Modifier.padding(top = 10.dp)) {

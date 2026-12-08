@@ -309,6 +309,14 @@
     <string name="settings_quotes_count">%1$d محفوظ</string>
     <string name="vocabulary_title">المفردات</string>
     <string name="vocabulary_empty">الكلمات التي تبحث عنها وأنت تقرأ تُحفظ هنا.</string>
+    <string name="vocabulary_lookup_hint">ابحث عن كلمة</string>
+    <string name="vocabulary_lookup_action">عرّف</string>
+    <string name="vocabulary_lookup_busy">جارٍ البحث…</string>
+    <string name="vocabulary_lookup_refused">كلمة واحدة في المرة. المقطع يبقى على هاتفك.</string>
+    <string name="vocabulary_lookup_empty">لم يرجع معنى لهذه الكلمة.</string>
+    <string name="vocabulary_lookup_kept">حُفظت في مفرداتك بالأسفل.</string>
+    <string name="notes_no_book">ليست من كتاب</string>
+    <string name="notes_on_quote">على اقتباس محفوظ</string>
     <string name="vocabulary_lookups">بحثتَ عنها %1$d مرات</string>
     <string name="quotes_title">الاقتباسات</string>
     <string name="quotes_empty">المقاطع التي تحفظها وأنت تقرأ تُحفظ هنا.</string>

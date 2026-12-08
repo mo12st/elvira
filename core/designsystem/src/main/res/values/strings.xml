@@ -301,6 +301,14 @@
     <string name="settings_quotes_count">%1$d kept</string>
     <string name="vocabulary_title">Vocabulary</string>
     <string name="vocabulary_empty">Words you look up while reading land here.</string>
+    <string name="vocabulary_lookup_hint">Look up a word</string>
+    <string name="vocabulary_lookup_action">Define</string>
+    <string name="vocabulary_lookup_busy">Looking it up…</string>
+    <string name="vocabulary_lookup_refused">One word at a time. A passage stays on your phone.</string>
+    <string name="vocabulary_lookup_empty">No meanings came back for this word.</string>
+    <string name="vocabulary_lookup_kept">Kept in your words below.</string>
+    <string name="notes_no_book">No book behind it</string>
+    <string name="notes_on_quote">On a kept passage</string>
     <string name="vocabulary_lookups">looked up %1$d times</string>
     <string name="quotes_title">Quotes</string>
     <string name="quotes_empty">Passages you keep while reading land here.</string>
