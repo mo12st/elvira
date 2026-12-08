@@ -19,6 +19,7 @@ import com.paperink.core.data.repo.NoteRepository
 import com.paperink.core.data.translate.TranslationService
 import com.paperink.core.data.prefs.AppPreferences
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
@@ -58,6 +59,12 @@ class AppContainer(context: Context) {
     val covers = CoverStore(appContext)
     private val extractor = MetadataExtractor(appContext)
     val importer = LibraryImporter(appContext, books, extractor, covers)
+
+    init {
+        // A library built by an earlier version can hold files the reader cannot open. Clearing
+        // them once, off the main thread, keeps the shelf to books that can actually be read.
+        appScope.launch { importer.removeUnopenableFiles() }
+    }
 
     /** Finds the books already on the phone, through a folder the person grants once. */
     val treeWalker = SafTreeWalker(appContext)

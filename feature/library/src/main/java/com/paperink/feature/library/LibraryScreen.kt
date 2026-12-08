@@ -248,7 +248,15 @@ private fun LibraryHeader(
                     color = palette.ink,
                 )
                 Text(
-                    text = bookCountLabel(state.totalCount),
+                    // With a filter or a search on, the number has to be the number of books
+                    // actually on screen, or it contradicts the list under it.
+                    text = bookCountLabel(
+                        if (state.filter != null || state.query.isNotBlank()) {
+                            state.books.size
+                        } else {
+                            state.totalCount
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkMuted,
                     modifier = Modifier.padding(top = 2.dp),
@@ -518,7 +526,11 @@ private fun FilterRow(current: ReadingStatus?, onFilter: (ReadingStatus?) -> Uni
             )
         }
     }
-    // the row scrolls; this edge fade says so instead of cutting a pill in half
+    // The row scrolls; this edge fade says so instead of cutting a pill in half. The gradient
+    // has to run the other way in Arabic, or it fades inwards and leaves the cut pill showing at
+    // the very edge, which is exactly what it looked like on his phone.
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
+        androidx.compose.ui.unit.LayoutDirection.Rtl
     Box(
         Modifier
             .align(Alignment.CenterEnd)
@@ -526,7 +538,11 @@ private fun FilterRow(current: ReadingStatus?, onFilter: (ReadingStatus?) -> Uni
             .height(44.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    listOf(palette.background.copy(alpha = 0f), palette.background),
+                    if (rtl) {
+                        listOf(palette.background, palette.background.copy(alpha = 0f))
+                    } else {
+                        listOf(palette.background.copy(alpha = 0f), palette.background)
+                    },
                 ),
             ),
     )

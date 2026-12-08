@@ -81,6 +81,11 @@ class LibraryImporter(
         known: MutableSet<String>,
         persistPermission: Boolean,
     ): Outcome {
+        // Only the formats the reader can actually show become books. A folder is full of files
+        // that open like a document and read like nothing: an HTML export, an image, a zip. They
+        // are passed over here, before a row exists, so the shelf never turns into a list of
+        // every readable-looking file on the phone with its filename for a title.
+        if (BookFormat.fromFileName(name) == BookFormat.OTHER) return Outcome.SKIPPED
         val title = titleFromFileName(name)
         if (title.isBlank()) return Outcome.SKIPPED
         val key = DocumentKeys.of(uriString)
@@ -109,6 +114,25 @@ class LibraryImporter(
         if (key.isNotBlank()) known += key
         readMetadata(id, uri, name, freshImport = true)
         return Outcome.ADDED
+    }
+
+    /**
+     * Removes books that came from a file Elvira cannot open.
+     *
+     * Earlier builds let anything through, so a library can already hold an HTML file or a zip
+     * listed by its filename. Those rows are dead ends: the reader has nothing to show. This
+     * removes exactly those, and only those: a book he added by hand has no file, and a book
+     * whose file is an EPUB, a PDF or a TXT is untouched. Returns the titles it removed.
+     */
+    suspend fun removeUnopenableFiles(): List<String> {
+        val doomed = books.allBooks().filter { book ->
+            val name = book.fileUri?.takeIf { it.isNotBlank() }?.let { uri ->
+                runCatching { displayName(Uri.parse(uri)) }.getOrNull() ?: Uri.parse(uri).lastPathSegment
+            } ?: return@filter false
+            BookFormat.fromFileName(name) == BookFormat.OTHER
+        }
+        if (doomed.isNotEmpty()) books.delete(doomed.map { it.id })
+        return doomed.map { it.title }
     }
 
     /** Re-reads one book's file and fills in whatever is still missing. */

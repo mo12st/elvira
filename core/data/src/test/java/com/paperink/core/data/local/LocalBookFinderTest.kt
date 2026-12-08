@@ -239,4 +239,46 @@ class LocalBookFinderTest {
 
         assertNotEquals(DocumentKeys.of(alice), DocumentKeys.of(walden))
     }
+
+    /**
+     * A folder is not a shelf.
+     *
+     * His Download folder holds a saved web page, an image and a zip next to his books. None of
+     * them can be read by the reader, so none of them may become a book: a row titled
+     * "combined.html" with a document thumbnail is exactly what he objected to on his phone.
+     */
+    @Test
+    fun onlyTheFormatsTheReaderCanOpenBecomeBooks() = runBlocking {
+        val finder = LocalBookFinder(
+            FakeWalker(
+                mapOf(
+                    null to listOf(
+                        file("a", "alice.epub"),
+                        file("b", "combined.html"),
+                        file("c", "cover.jpg"),
+                        file("d", "notes.pdf"),
+                        file("e", "library.zip"),
+                        file("f", "readme.txt"),
+                        file("g", "page.webp"),
+                        file("h", "book.mobi"),
+                    ),
+                ),
+            ),
+        )
+
+        val report = finder.find("content://provider/tree/t")
+
+        assertEquals(listOf("alice.epub", "notes.pdf", "readme.txt"), report.files.map { it.displayName })
+        assertEquals(3, report.found)
+        assertEquals(5, report.skippedUnsupported)
+    }
+
+    @Test
+    fun anUpperOrMixedCaseExtensionIsStillABook() = runBlocking {
+        val finder = LocalBookFinder(
+            FakeWalker(mapOf(null to listOf(file("a", "ALICE.EPUB"), file("b", "Notes.TxT")))),
+        )
+
+        assertEquals(2, finder.find("content://provider/tree/t").found)
+    }
 }
