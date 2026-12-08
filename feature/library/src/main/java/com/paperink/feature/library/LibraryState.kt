@@ -20,6 +20,22 @@ enum class LibrarySort(val storage: String) {
     }
 }
 
+/**
+ * Which part of the library the shelf is showing.
+ *
+ * [READABLE] is everything he can read, scans included: a scan is a book with a cost, not a
+ * lesser file, so it is on the shelf by default and marked. [SCANS] narrows to those alone,
+ * which is how he hides them when he wants to. [JUNK] is the files that cannot be read at all;
+ * they are recorded, kept out of the way, and reachable only when he asks for them.
+ */
+enum class LibraryScope(val storage: String) {
+    READABLE("readable"), SCANS("scans"), JUNK("junk");
+
+    companion object {
+        fun from(value: String?): LibraryScope = entries.firstOrNull { it.storage == value } ?: READABLE
+    }
+}
+
 data class LibraryState(
     val isLoading: Boolean = true,
     val books: List<Book> = emptyList(),
@@ -29,6 +45,11 @@ data class LibraryState(
     val query: String = "",
     val searchOpen: Boolean = false,
     val filter: ReadingStatus? = null,
+    val scope: LibraryScope = LibraryScope.READABLE,
+    /** How many files were recorded but cannot be read; the junk chip appears only when this is not zero. */
+    val junkCount: Int = 0,
+    /** How many books on the shelf are scans, so the scan chip can say how many it would show. */
+    val scanCount: Int = 0,
     val sort: LibrarySort = LibrarySort.RECENT,
     val view: LibraryView = LibraryView.GRID,
     val selection: Set<Long> = emptySet(),

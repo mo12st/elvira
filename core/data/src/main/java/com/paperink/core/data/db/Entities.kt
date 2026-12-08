@@ -38,6 +38,14 @@ data class BookEntity(
     val rereadCount: Int,
     val addedAt: Long,
     val updatedAt: Long,
+    /** book, scan or junk: what the classifier decided the file is. */
+    val classification: String = "book",
+    /** The signal that decided it, kept so the decision can be seen and argued with. */
+    val classificationReason: String = "",
+    /** The catalogue an author or blurb came from when the file carried none. */
+    val outsideSource: String = "",
+    /** The page that answer came from. */
+    val outsideUrl: String = "",
 )
 
 /**

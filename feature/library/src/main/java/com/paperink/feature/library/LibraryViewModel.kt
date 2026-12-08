@@ -11,6 +11,7 @@ import com.paperink.core.data.repo.CollectionRepository
 import com.paperink.core.data.repo.ImportResult
 import com.paperink.core.data.repo.LibraryImporter
 import com.paperink.core.model.Book
+import com.paperink.core.model.BookClass
 import com.paperink.core.model.ReadingStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +25,7 @@ private data class LocalUi(
     val query: String = "",
     val searchOpen: Boolean = false,
     val filter: ReadingStatus? = null,
+    val scope: LibraryScope = LibraryScope.READABLE,
     val selection: Set<Long> = emptySet(),
     val panel: LibraryPanel = LibraryPanel.NONE,
     val menu: LibraryMenu = LibraryMenu.NONE,
@@ -68,12 +70,15 @@ class LibraryViewModel(
         val sort = LibrarySort.from(prefs.librarySort)
         LibraryState(
             isLoading = false,
-            books = applySort(applyFilters(allBooks, ui.query, ui.filter), sort),
+            books = applySort(applyFilters(allBooks, ui.query, ui.filter, ui.scope), sort),
             totalCount = allBooks.size,
             missingMetadata = allBooks.count { it.fileUri != null && it.metadataSource.isNullOrBlank() },
             query = ui.query,
             searchOpen = ui.searchOpen,
             filter = ui.filter,
+            scope = ui.scope,
+            junkCount = allBooks.count { it.bookClass == BookClass.JUNK },
+            scanCount = allBooks.count { it.bookClass == BookClass.SCAN },
             sort = sort,
             view = view,
             selection = ui.selection.intersect(allBooks.map { it.id }.toSet()),
@@ -91,14 +96,24 @@ class LibraryViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryState())
 
-    private fun applyFilters(books: List<Book>, query: String, filter: ReadingStatus?): List<Book> {
+    private fun applyFilters(
+        books: List<Book>,
+        query: String,
+        filter: ReadingStatus?,
+        scope: LibraryScope,
+    ): List<Book> {
         val trimmed = query.trim()
         return books.filter { book ->
+            val matchesScope = when (scope) {
+                LibraryScope.READABLE -> book.bookClass != BookClass.JUNK
+                LibraryScope.SCANS -> book.bookClass == BookClass.SCAN
+                LibraryScope.JUNK -> book.bookClass == BookClass.JUNK
+            }
             val matchesStatus = filter == null || book.status == filter
             val matchesQuery = trimmed.isEmpty() ||
                 book.title.contains(trimmed, ignoreCase = true) ||
                 book.author.contains(trimmed, ignoreCase = true)
-            matchesStatus && matchesQuery
+            matchesScope && matchesStatus && matchesQuery
         }
     }
 
@@ -119,6 +134,14 @@ class LibraryViewModel(
     fun toggleSearch() = local.update { it.copy(searchOpen = !it.searchOpen, query = if (it.searchOpen) "" else it.query) }
 
     fun setFilter(value: ReadingStatus?) = local.update { it.copy(filter = value) }
+
+    /**
+     * One tap chooses both what the shelf is filtered by and which part of the library it shows:
+     * a status is always about readable books, and the scan and junk chips clear the status so
+     * they mean what they say.
+     */
+    fun setFilter(value: ReadingStatus?, scope: LibraryScope) =
+        local.update { it.copy(filter = value, scope = scope) }
 
     fun setSort(value: LibrarySort) {
         viewModelScope.launch { preferences.setLibrarySort(value.storage) }

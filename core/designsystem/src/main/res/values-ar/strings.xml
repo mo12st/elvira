@@ -346,4 +346,9 @@
     <string name="note_save">احفظ الملاحظة</string>
     <string name="note_edit">تعديل</string>
     <string name="reader_note">اكتب ملاحظة</string>
+    <string name="library_filter_scans">ممسوح (%1$d)</string>
+    <string name="library_filter_junk">لا تُقرأ (%1$d)</string>
+    <string name="library_scan_badge">ممسوح</string>
+    <string name="book_details_from_outside">المؤلف والنبذة من Open Library، لا من الملف.</string>
+    <string name="book_details_outside_source">المصدر الخارجي</string>
 </resources>

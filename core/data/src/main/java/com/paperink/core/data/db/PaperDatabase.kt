@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QuoteEntity::class,
         NoteEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 abstract class PaperDatabase : RoomDatabase() {
@@ -164,6 +164,23 @@ abstract class PaperDatabase : RoomDatabase() {
          * the passage keeps only the link to it, and a note already written on a passage is
          * carried over rather than dropped.
          */
+        /**
+         * Records what each file on the shelf was judged to be, and where an author or blurb
+         * came from when the file carried none.
+         *
+         * Every book already on the shelf becomes [com.paperink.core.model.BookClass.BOOK]:
+         * nothing that is there now is retroactively called junk, and nothing is hidden from
+         * him by a migration. Books imported from here on carry their own verdict.
+         */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE books ADD COLUMN classification TEXT NOT NULL DEFAULT 'book'")
+                db.execSQL("ALTER TABLE books ADD COLUMN classificationReason TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE books ADD COLUMN outsideSource TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE books ADD COLUMN outsideUrl TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE notes ADD COLUMN quoteId INTEGER")
@@ -217,7 +234,7 @@ abstract class PaperDatabase : RoomDatabase() {
 
         fun build(context: Context): PaperDatabase =
             Room.databaseBuilder(context, PaperDatabase::class.java, "paper-ink.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

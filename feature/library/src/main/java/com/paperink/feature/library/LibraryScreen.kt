@@ -79,7 +79,7 @@ fun LibraryScreen(
     onClearSelection: () -> Unit,
     onQueryChange: (String) -> Unit,
     onToggleSearch: () -> Unit,
-    onFilter: (ReadingStatus?) -> Unit,
+    onFilter: (ReadingStatus?, LibraryScope) -> Unit,
     onSort: (LibrarySort) -> Unit,
     onView: (LibraryView) -> Unit,
     onOpenMenu: (LibraryMenu) -> Unit,
@@ -127,7 +127,13 @@ fun LibraryScreen(
             SearchField(query = state.query, onQueryChange = onQueryChange)
         }
 
-        FilterRow(current = state.filter, onFilter = onFilter)
+        FilterRow(
+            current = state.filter,
+            scope = state.scope,
+            scanCount = state.scanCount,
+            junkCount = state.junkCount,
+            onFilter = onFilter,
+        )
 
         ScanRow(
             folder = state.folder,
@@ -504,7 +510,13 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 }
 
 @Composable
-private fun FilterRow(current: ReadingStatus?, onFilter: (ReadingStatus?) -> Unit) {
+private fun FilterRow(
+    current: ReadingStatus?,
+    scope: LibraryScope,
+    scanCount: Int,
+    junkCount: Int,
+    onFilter: (ReadingStatus?, LibraryScope) -> Unit,
+) {
     val palette = PaperTheme.palette
     Box {
     LazyRow(
@@ -514,16 +526,38 @@ private fun FilterRow(current: ReadingStatus?, onFilter: (ReadingStatus?) -> Uni
         item {
             PaperChip(
                 label = stringResource(R.string.library_filter_all),
-                selected = current == null,
-                onClick = { onFilter(null) },
+                selected = scope == LibraryScope.READABLE && current == null,
+                onClick = { onFilter(null, LibraryScope.READABLE) },
             )
         }
         items(ReadingStatus.entries.toList()) { status ->
             PaperChip(
                 label = statusLabel(status),
-                selected = current == status,
-                onClick = { onFilter(status) },
+                selected = scope == LibraryScope.READABLE && current == status,
+                onClick = { onFilter(status, LibraryScope.READABLE) },
             )
+        }
+        // A scan is a book with a cost, so it sits on the shelf like any other and this chip is
+        // how he takes it out of the way when he wants the plain text ones alone.
+        if (scanCount > 0) {
+            item {
+                PaperChip(
+                    label = stringResource(R.string.library_filter_scans, scanCount),
+                    selected = scope == LibraryScope.SCANS,
+                    onClick = { onFilter(null, LibraryScope.SCANS) },
+                )
+            }
+        }
+        // Files that cannot be read at all are recorded, not deleted, and this chip is the only
+        // way to them. It appears only when there is something to see.
+        if (junkCount > 0) {
+            item {
+                PaperChip(
+                    label = stringResource(R.string.library_filter_junk, junkCount),
+                    selected = scope == LibraryScope.JUNK,
+                    onClick = { onFilter(null, LibraryScope.JUNK) },
+                )
+            }
         }
     }
     // The row scrolls; this edge fade says so instead of cutting a pill in half. The gradient
@@ -534,7 +568,7 @@ private fun FilterRow(current: ReadingStatus?, onFilter: (ReadingStatus?) -> Uni
     Box(
         Modifier
             .align(Alignment.CenterEnd)
-            .width(34.dp)
+            .width(52.dp)
             .height(44.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -688,6 +722,11 @@ private fun BookGrid(
                                 }
                             }
                         }
+                        if (book.bookClass == com.paperink.core.model.BookClass.SCAN) {
+                            ScanBadge(
+                                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                            )
+                        }
                         if (book.status == ReadingStatus.FINISHED) {
                             Box(
                                 Modifier
@@ -723,6 +762,24 @@ private fun BookGrid(
             }
         }
     }
+}
+
+/**
+ * The mark on a scanned book: its pages are pictures of text, so the reader has to OCR it, and
+ * that cost is shown on the shelf instead of being discovered when he opens it.
+ */
+@Composable
+private fun ScanBadge(modifier: Modifier = Modifier) {
+    val palette = PaperTheme.palette
+    Text(
+        text = stringResource(R.string.library_scan_badge),
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.inkMuted,
+        modifier = modifier
+            .clip(RoundedCornerShape(3.dp))
+            .background(palette.background.copy(alpha = 0.92f))
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    )
 }
 
 /** The card's progress bar: how far into the book he is, when the book can say. */
@@ -777,13 +834,19 @@ private fun BookList(
             ) {
                 BookCover(title = book.title, author = book.author, width = 44.dp, cover = rememberCover(book.coverPath))
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(
-                        text = book.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = palette.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = book.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.ink,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (book.bookClass == com.paperink.core.model.BookClass.SCAN) {
+                            ScanBadge(modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
                     if (book.author.isNotBlank()) {
                         Text(
                             text = book.author,

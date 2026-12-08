@@ -549,7 +549,7 @@ fun PaperInkApp(container: AppContainer) {
                     val vm: BookDetailsViewModel = viewModel(
                         factory = viewModelFactory {
                             initializer {
-                                BookDetailsViewModel(container.books, container.collections, container.importer, bookId)
+                                BookDetailsViewModel(container.books, container.collections, container.importer, container.outside, bookId)
                             }
                         },
                     )

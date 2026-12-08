@@ -33,6 +33,26 @@ enum class BookFormat(val storage: String) {
     }
 }
 
+/**
+ * What Elvira decided a book's file is, which decides whether it belongs on the shelf.
+ *
+ * [BOOK] and [SCAN] are both things he can read: a scan is a book whose pages are pictures of
+ * text, so the reader has to OCR it, and that cost is shown instead of being hidden. [JUNK] is
+ * a file that cannot be read at all: a saved web page wearing a .pdf name, a download stub, a
+ * zip that is not an EPUB. A junk file is recorded rather than deleted, and it is kept out of
+ * the shelf until he asks to see it.
+ */
+enum class BookClass(val storage: String) {
+    BOOK("book"),
+    SCAN("scan"),
+    JUNK("junk");
+
+    companion object {
+        fun from(value: String?): BookClass =
+            entries.firstOrNull { it.storage == value } ?: BOOK
+    }
+}
+
 data class Book(
     val id: Long = 0L,
     val title: String,
@@ -69,6 +89,17 @@ data class Book(
     val rereadCount: Int = 0,
     val addedAt: Long = 0L,
     val updatedAt: Long = 0L,
+    /** What Elvira decided the file is: a book, a scan, or something that cannot be read. */
+    val bookClass: BookClass = BookClass.BOOK,
+    /** The one signal that decided it, so the decision can be seen and argued with. */
+    val bookClassReason: String = "",
+    /**
+     * Where an author or a blurb came from when the file carried none. Empty when the file
+     * itself answered, which is the case that needs no label.
+     */
+    val outsideSource: String = "",
+    /** The page the outside answer came from, so it can be checked. */
+    val outsideUrl: String = "",
 ) {
     val rating: Float?
         get() = ratingTenths?.let { it / 10f }

@@ -1,6 +1,7 @@
 package com.paperink.core.data.db
 
 import com.paperink.core.model.Book
+import com.paperink.core.model.BookClass
 import com.paperink.core.model.BookFormat
 import com.paperink.core.model.Collection
 import com.paperink.core.model.ReadingStatus
@@ -37,6 +38,10 @@ fun BookEntity.toModel(): Book = Book(
     rereadCount = rereadCount,
     addedAt = addedAt,
     updatedAt = updatedAt,
+    bookClass = BookClass.from(classification),
+    bookClassReason = classificationReason,
+    outsideSource = outsideSource,
+    outsideUrl = outsideUrl,
 )
 
 fun Book.toEntity(): BookEntity = BookEntity(

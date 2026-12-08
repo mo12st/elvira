@@ -250,6 +250,16 @@ fun BookDetailsScreen(
                 color = palette.ink,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             )
+            // The file said nothing here and a public catalogue answered, so it says so. What
+            // the file itself carried is never labelled: it needs no defending.
+            if (book.outsideSource == com.paperink.core.data.online.OpenLibrary.SOURCE) {
+                Text(
+                    text = stringResource(R.string.book_details_from_outside),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
             Eyebrow(stringResource(R.string.book_details_details), modifier = Modifier.padding(horizontal = 20.dp))
@@ -265,6 +275,9 @@ fun BookDetailsScreen(
                 formatLabel(book.format)?.let { MetaRow(stringResource(R.string.book_details_format), it) }
                 if (book.genre.isNotBlank()) MetaRow(stringResource(R.string.field_genre), book.genre)
                 if (book.isbn.isNotBlank()) MetaRow(stringResource(R.string.book_details_isbn), book.isbn)
+                if (book.outsideUrl.isNotBlank()) {
+                    MetaRow(stringResource(R.string.book_details_outside_source), book.outsideUrl)
+                }
                 MetaRow(stringResource(R.string.book_details_added), rememberFormattedDate(book.addedAt))
                 book.startDate?.let {
                     MetaRow(stringResource(R.string.book_details_started), rememberFormattedDate(it))

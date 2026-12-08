@@ -2,6 +2,7 @@ package com.paperink.feature.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.paperink.core.data.online.OpenLibrary
 import com.paperink.core.data.repo.BookRepository
 import com.paperink.core.data.repo.CollectionRepository
 import com.paperink.core.data.repo.LibraryImporter
@@ -10,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,10 +31,44 @@ class BookDetailsViewModel(
     private val books: BookRepository,
     private val collections: CollectionRepository,
     private val importer: LibraryImporter,
+    private val outside: OpenLibrary,
     private val bookId: Long,
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(Draft())
+
+    /**
+     * One look at the public catalogue per open book, and only when the file left a gap.
+     *
+     * This is the whole of the outside lookup: it happens because he opened this book's
+     * information, it asks about this book alone, and what comes back fills only what the file
+     * did not say. It is recorded with the page it came from, so the screen can label it as
+     * coming from outside rather than passing it off as the file's own words.
+     */
+    init {
+        viewModelScope.launch {
+            val book = books.observeBook(bookId).filterNotNull().first()
+            if (book.author.isNotBlank() && book.description.isNotBlank()) return@launch
+            val found = outside.lookUp(
+                isbn = book.isbn.takeIf { it.isNotBlank() },
+                title = book.title,
+                author = book.author,
+            ) ?: return@launch
+            val current = books.getBook(bookId) ?: return@launch
+            val authorFromOutside = current.author.isBlank() && !found.author.isNullOrBlank()
+            val blurbFromOutside = current.description.isBlank() && !found.blurb.isNullOrBlank()
+            if (!authorFromOutside && !blurbFromOutside) return@launch
+            books.save(
+                current.copy(
+                    author = if (authorFromOutside) found.author.orEmpty() else current.author,
+                    description = if (blurbFromOutside) found.blurb.orEmpty() else current.description,
+                    publishedYear = current.publishedYear ?: found.year,
+                    outsideSource = OpenLibrary.SOURCE,
+                    outsideUrl = found.url.orEmpty(),
+                ),
+            )
+        }
+    }
 
     val state: StateFlow<BookDetailsState> = combine(
         books.observeBook(bookId),

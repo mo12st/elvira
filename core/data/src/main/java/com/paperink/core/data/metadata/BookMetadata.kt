@@ -41,6 +41,9 @@ data class BookMetadata(
         const val SOURCE_FILENAME = "filename"
         const val SOURCE_NONE = "none"
 
+        /** The author or blurb came from a public catalogue, not from the file. */
+        const val SOURCE_OPEN_LIBRARY = "openlibrary"
+
         /** The file was too large to copy for inspection; nothing was attempted. */
         const val SOURCE_SKIPPED = "skipped-too-large"
     }

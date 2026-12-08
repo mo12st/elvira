@@ -44,6 +44,9 @@ class AppContainer(context: Context) {
 
     /** The dictionary. The only thing it is ever given is one word. */
     val dictionary = Wiktionary()
+
+    /** The public catalogue, asked about one book at a time and only when the file said nothing. */
+    val outside = com.paperink.core.data.online.OpenLibrary()
     val collections = CollectionRepository(database.collectionDao())
     val preferences = PreferencesRepository(appContext)
 
@@ -63,7 +66,7 @@ class AppContainer(context: Context) {
     init {
         // A library built by an earlier version can hold files the reader cannot open. Clearing
         // them once, off the main thread, keeps the shelf to books that can actually be read.
-        appScope.launch { importer.removeUnopenableFiles() }
+        appScope.launch { importer.markUnopenableAsJunk() }
     }
 
     /** Finds the books already on the phone, through a folder the person grants once. */

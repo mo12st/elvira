@@ -45,6 +45,7 @@ import com.paperink.app.reader.ReaderScreen
 import com.paperink.app.reader.ReaderState
 import com.paperink.core.data.reader.ReaderDocument
 import com.paperink.feature.library.ScanMessage
+import com.paperink.feature.library.LibraryScope
 import com.paperink.feature.library.BookEditorState
 import com.paperink.feature.library.ImportProgress
 import com.paperink.feature.library.LibraryScreen
@@ -152,6 +153,27 @@ class PaperScreens {
         )
     }
 
+    /**
+     * The chips for scans and unreadable files, and the mark on a scanned book.
+     *
+     * This frame exists to look at the row itself: that a scan chip appears only when there are
+     * scans, that the junk chip appears only when something was recorded as unreadable, and that
+     * the first chip is not cut off at the edge.
+     */
+    @Test
+    fun libraryScanAndJunkChips() = shoot("library_scan_junk_chips") { _ ->
+        val withScans = books.mapIndexed { index, book ->
+            if (index < 2) book.copy(bookClass = com.paperink.core.model.BookClass.SCAN) else book
+        }
+        Library(
+            state(LibraryView.GRID, withScans).copy(
+                scanCount = 2,
+                junkCount = 1,
+                scope = LibraryScope.SCANS,
+            ),
+        )
+    }
+
     @Test
     fun libraryList() = shoot("library_list") { _ -> Library(state(LibraryView.LIST)) }
 
@@ -181,7 +203,7 @@ class PaperScreens {
             onClearSelection = {},
             onQueryChange = {},
             onToggleSearch = {},
-            onFilter = {},
+            onFilter = { _, _ -> },
             onSort = {},
             onView = {},
             onOpenMenu = {},

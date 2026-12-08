@@ -338,4 +338,9 @@
     <string name="note_save">Keep the note</string>
     <string name="note_edit">Edit</string>
     <string name="reader_note">Write a note</string>
+    <string name="library_filter_scans">Scanned (%1$d)</string>
+    <string name="library_filter_junk">Unreadable (%1$d)</string>
+    <string name="library_scan_badge">Scan</string>
+    <string name="book_details_from_outside">Author and blurb from Open Library, not from the file.</string>
+    <string name="book_details_outside_source">Outside source</string>
 </resources>

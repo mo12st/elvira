@@ -45,6 +45,10 @@ class MigrationTest {
             assertEquals(1, books.size)
             assertEquals("Kept Book", books[0].title)
             assertEquals(40, books[0].ratingTenths)
+            // The version that records what each file is leaves every book already on the shelf
+            // readable: a migration never turns something he could open into junk.
+            assertEquals("book", books[0].classification)
+            assertEquals("", books[0].outsideSource)
 
             val page = db.ocrDao().get(1L, 3)
             assertNotNull(page)
