@@ -103,11 +103,7 @@ class PdfMetadataReader {
     }
 
     private fun parse(bytes: ByteArray): Document? = try {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isExpandEntityReferences = false
-        }
-        factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
+        com.paperink.core.data.xml.SafeXml.parse(bytes, namespaceAware = true)
     } catch (_: Throwable) {
         null
     }

@@ -301,72 +301,76 @@ private fun ScanRow(
     onScanPhone: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
-    Column(
+    // One line: what it is about, then the actions. The paragraph that used to sit here is gone
+    // from the shelf; what it promised (nothing leaves the phone) is said where it is earned, in
+    // the message that comes back after a scan.
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 12.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(palette.surface)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = if (folder == null) {
-                stringResource(R.string.library_scan_prompt)
-            } else {
-                stringResource(R.string.library_scan_folder, folder.name)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
             text = when {
-                folder == null -> stringResource(R.string.library_scan_prompt_body_auto)
+                folder == null -> stringResource(R.string.library_scan_prompt)
                 scanning -> stringResource(R.string.library_scan_looking, folder.name, found)
-                else -> stringResource(R.string.library_scan_body_saved)
+                else -> stringResource(R.string.library_scan_folder, folder.name)
             },
             style = MaterialTheme.typography.bodySmall,
             color = palette.inkMuted,
-            modifier = Modifier.padding(top = 2.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // The label takes whatever the actions leave, so it is cut only when it truly does
+            // not fit, instead of halving the free space with an empty spacer.
+            modifier = Modifier.weight(1f),
         )
-        // The actions sit on their own line: a wrapped second line used to run under them.
-        Row(
-            modifier = Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when {
-                folder == null -> {
-                    Text(
-                        text = stringResource(R.string.library_scan_phone),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.accent,
-                        modifier = Modifier.clickable(onClick = onScanPhone),
-                    )
-                    Text(
-                        text = stringResource(R.string.library_scan_choose),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.inkMuted,
-                        modifier = Modifier.padding(start = 16.dp).clickable(onClick = onChoose),
-                    )
-                }
+        when {
+            folder == null -> {
+                Text(
+                    text = stringResource(R.string.library_scan_phone),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.accent,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onScanPhone)
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                )
+                Text(
+                    text = stringResource(R.string.library_scan_choose),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.inkMuted,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onChoose)
+                        .padding(start = 6.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+                )
+            }
 
-                scanning -> Unit
+            scanning -> Unit
 
-                else -> {
-                    Text(
-                        text = stringResource(R.string.library_scan_again),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.accent,
-                        modifier = Modifier.clickable(onClick = onScan),
-                    )
-                    Text(
-                        text = stringResource(R.string.library_scan_change),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.inkMuted,
-                        modifier = Modifier.padding(start = 16.dp).clickable(onClick = onChoose),
-                    )
-                }
+            else -> {
+                Text(
+                    text = stringResource(R.string.library_scan_again),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.accent,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onScan)
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                )
+                Text(
+                    text = stringResource(R.string.library_scan_change),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.inkMuted,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onChoose)
+                        .padding(start = 6.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+                )
             }
         }
     }
@@ -576,19 +580,18 @@ private fun LibraryControls(
     onView: () -> Unit,
 ) {
     val palette = PaperTheme.palette
-    val tone = palette.ink.copy(alpha = 0.05f).compositeOver(palette.surface)
-    Column(
-        Modifier
+    // One line, no card: two controls that say what they are set to, on the same row, so the
+    // shelf starts where it should. The tonal block they used to sit in carried two full rows of
+    // height for two words.
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp)
-            .background(tone, RoundedCornerShape(18.dp))
-            .border(1.dp, palette.hairline, RoundedCornerShape(18.dp))
-            .padding(vertical = 4.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        LibraryControlRow(
-            glyph = { IconList(palette.ink) },
-            title = stringResource(R.string.library_sort),
-            value = stringResource(
+        InlineControl(
+            glyph = { IconList(palette.inkMuted, size = 13.dp) },
+            label = stringResource(
                 when (sort) {
                     LibrarySort.RECENT -> R.string.library_sort_recent
                     LibrarySort.TITLE -> R.string.library_sort_title
@@ -599,10 +602,16 @@ private fun LibraryControls(
             ),
             onClick = onSort,
         )
-        LibraryControlRow(
-            glyph = { IconGrid(palette.ink) },
-            title = stringResource(R.string.library_view),
-            value = stringResource(
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = "·",
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.inkMuted.copy(alpha = 0.5f),
+        )
+        Spacer(Modifier.width(6.dp))
+        InlineControl(
+            glyph = { IconGrid(palette.inkMuted, size = 13.dp) },
+            label = stringResource(
                 when (view) {
                     LibraryView.GRID -> R.string.library_view_grid
                     LibraryView.LIST -> R.string.library_view_list
@@ -614,44 +623,31 @@ private fun LibraryControls(
     }
 }
 
+/** One quiet control on the shelf's control line: a small glyph, the current value, no box. */
 @Composable
-private fun LibraryControlRow(
+private fun InlineControl(
     glyph: @Composable () -> Unit,
-    title: String,
-    value: String,
+    label: String,
     onClick: () -> Unit,
 ) {
     val palette = PaperTheme.palette
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
-        androidx.compose.ui.unit.LayoutDirection.Rtl
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(6.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         glyph()
-        // The value is its own column, aligned to the label above it, so the pair reads as one.
-        Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp), horizontalAlignment = Alignment.Start) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, color = palette.ink)
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.inkMuted,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Box(
-            Modifier
-                .padding(start = 8.dp, end = 8.dp)
-                .rotate(if (rtl) 90f else -90f),
-        ) {
-            IconChevronDown(tint = palette.inkMuted, size = 14.dp)
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.inkMuted,
+            modifier = Modifier.padding(start = 5.dp),
+        )
     }
 }
+
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

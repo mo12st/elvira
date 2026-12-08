@@ -96,11 +96,10 @@ class EpubMetadataReader {
     }
 
     private fun parse(stream: InputStream): Document? = try {
-        val factory = DocumentBuilderFactory.newInstance().apply {
-            isNamespaceAware = true
-            isExpandEntityReferences = false
-        }
-        factory.newDocumentBuilder().parse(stream)
+        // Capped and hardened: an OPF or container entry is untrusted input, and both its size
+        // and its entities are the archive's to choose.
+        val bytes = com.paperink.core.data.xml.SafeXml.readCapped(stream, MAX_XML_BYTES) ?: return null
+        com.paperink.core.data.xml.SafeXml.parse(bytes, namespaceAware = true)
     } catch (_: Throwable) {
         null
     }
@@ -235,6 +234,9 @@ class EpubMetadataReader {
     }
 
     private companion object {
+        /** An OPF or container document larger than this is not one anybody wrote by hand. */
+        const val MAX_XML_BYTES = 4 * 1024 * 1024
+
         const val DC = "http://purl.org/dc/elements/1.1/"
         const val OPF = "http://www.idpf.org/2007/opf"
         const val CONTAINER = "urn:oasis:names:tc:opendocument:xmlns:container"

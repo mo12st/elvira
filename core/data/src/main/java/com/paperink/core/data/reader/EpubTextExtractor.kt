@@ -2,8 +2,9 @@ package com.paperink.core.data.reader
 
 import java.io.File
 import java.net.URLDecoder
+import com.paperink.core.data.xml.SafeXml
 import java.util.zip.ZipFile
-import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 /**
@@ -14,6 +15,9 @@ import org.w3c.dom.Element
 object EpubTextExtractor {
 
     private const val MAX_CHAPTER_BYTES = 6L * 1024 * 1024
+
+    /** A container or package document larger than this is not one anybody wrote by hand. */
+    private const val MAX_XML_BYTES = 4 * 1024 * 1024
     private const val MAX_TOTAL_CHARS = 8_000_000
 
     fun read(file: File): ReaderDocument? = try {
@@ -24,11 +28,16 @@ object EpubTextExtractor {
 
     private fun readZip(zip: ZipFile): ReaderDocument? {
         val container = zip.getEntry("META-INF/container.xml") ?: return null
-        val containerDoc = parseXml(zip.getInputStream(container).readBytes()) ?: return null
+        val containerBytes = zip.getInputStream(container).use { SafeXml.readCapped(it, MAX_XML_BYTES) }
+            ?: return null
+        val containerDoc = parseXml(containerBytes) ?: return null
         val opfPath = containerDoc.getElementsByTagName("rootfile").item(0)
             ?.let { (it as Element).getAttribute("full-path") }
             ?.takeIf { it.isNotBlank() } ?: return null
-        val opf = zip.getEntry(opfPath)?.let { parseXml(zip.getInputStream(it).readBytes()) } ?: return null
+        val opfBytes = zip.getEntry(opfPath)?.let { entry ->
+            zip.getInputStream(entry).use { SafeXml.readCapped(it, MAX_XML_BYTES) }
+        } ?: return null
+        val opf = parseXml(opfBytes) ?: return null
         val base = opfPath.substringBeforeLast('/', "")
 
         val manifest = HashMap<String, String>()
@@ -56,7 +65,11 @@ object EpubTextExtractor {
             val path = resolve(base, href.substringBefore('#'))
             val entry = zip.getEntry(path) ?: zip.getEntry(URLDecoder.decode(path, "UTF-8")) ?: continue
             if (entry.size > MAX_CHAPTER_BYTES) continue
-            val html = String(zip.getInputStream(entry).readBytes(), Charsets.UTF_8)
+            // The declared size is the archive's claim, so the read itself is capped too: an
+            // entry that inflates past the limit is skipped rather than loaded into memory.
+            val chapterBytes = zip.getInputStream(entry).use { SafeXml.readCapped(it, MAX_CHAPTER_BYTES.toInt()) }
+                ?: continue
+            val html = String(chapterBytes, Charsets.UTF_8)
             startOfFile[path] = paragraphs.sumOf { it.first.length + 1 }
             for (p in htmlToParagraphs(html)) {
                 paragraphs += p
@@ -86,20 +99,24 @@ object EpubTextExtractor {
             val navEntry = zip.getEntry(navPath) ?: zip.getEntry(URLDecoder.decode(navPath, "UTF-8"))
             if (navEntry != null) {
                 val folder = navPath.substringBeforeLast('/', "")
-                val html = String(zip.getInputStream(navEntry).readBytes(), Charsets.UTF_8)
-                for (m in navLink.findAll(html)) {
-                    val title = decode(m.groupValues[2].replace(Regex("<[^>]*>"), ""))
-                        .replace(Regex("\\s+"), " ").trim()
-                    val target = resolve(folder, m.groupValues[1].substringBefore('#'))
-                    val start = startOfFile[target] ?: continue
-                    if (title.isNotEmpty()) out += Chapter(title, start)
+                val navBytes = zip.getInputStream(navEntry).use { SafeXml.readCapped(it, MAX_XML_BYTES) }
+                if (navBytes != null) {
+                    val html = String(navBytes, Charsets.UTF_8)
+                    for (m in navLink.findAll(html)) {
+                        val title = decode(m.groupValues[2].replace(Regex("<[^>]*>"), ""))
+                            .replace(Regex("\\s+"), " ").trim()
+                        val target = resolve(folder, m.groupValues[1].substringBefore('#'))
+                        val start = startOfFile[target] ?: continue
+                        if (title.isNotEmpty()) out += Chapter(title, start)
+                    }
                 }
             }
         }
         if (out.isEmpty() && ncxPath != null) {
             val entry = zip.getEntry(ncxPath)
             if (entry != null) {
-                val doc = parseXml(zip.getInputStream(entry).readBytes())
+                val doc = zip.getInputStream(entry).use { SafeXml.readCapped(it, MAX_XML_BYTES) }
+                    ?.let { parseXml(it) }
                 val points = doc?.getElementsByTagName("navPoint")
                 if (points != null) {
                     val folder = ncxPath.substringBeforeLast('/', "")
@@ -171,12 +188,6 @@ object EpubTextExtractor {
         return parts.joinToString("/")
     }
 
-    private fun parseXml(bytes: ByteArray) = try {
-        val f = DocumentBuilderFactory.newInstance()
-        f.isNamespaceAware = false
-        runCatching { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", false) }
-        f.newDocumentBuilder().parse(bytes.inputStream())
-    } catch (_: Throwable) {
-        null
-    }
+    /** Every XML read in an EPUB goes through the hardened parser: DOCTYPEs and entities are refused. */
+    private fun parseXml(bytes: ByteArray): Document? = SafeXml.parse(bytes, namespaceAware = false)
 }
