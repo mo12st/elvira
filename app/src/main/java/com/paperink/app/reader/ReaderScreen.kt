@@ -869,6 +869,7 @@ internal fun TranslationSheet(
                                         TranslationProblem.NO_TEXT -> R.string.reader_page_image_only
                                         TranslationProblem.SAME_LANGUAGE -> R.string.reader_translate_same
                                         TranslationProblem.NEEDS_WIFI -> R.string.reader_translate_wifi
+                                        TranslationProblem.NO_NETWORK -> R.string.reader_translate_no_network
                                         else -> R.string.reader_translate_failed
                                     },
                                 ),

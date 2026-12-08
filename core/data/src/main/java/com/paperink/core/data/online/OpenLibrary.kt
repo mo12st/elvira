@@ -20,6 +20,20 @@ data class OutsideBook(
     val hasAnything: Boolean get() = !author.isNullOrBlank() || !blurb.isNullOrBlank()
 }
 
+/** What asking the catalogue ended in, said plainly rather than as a missing value. */
+sealed interface OutsideResult {
+    data class Found(val book: OutsideBook) : OutsideResult
+
+    /** It answered, and knows nothing about this book. */
+    data object Nothing : OutsideResult
+
+    /** It could not be reached: no connection, or the service refused. */
+    data object Offline : OutsideResult
+
+    /** It answered with something that is not an answer. */
+    data object Failed : OutsideResult
+}
+
 /**
  * The public catalogue, asked about one book at a time.
  *
@@ -33,14 +47,14 @@ class OpenLibrary(
 ) {
 
     /**
-     * What the catalogue says about this one book, or null when it knows nothing.
+     * What the catalogue says about this one book.
      *
-     * Never throws: an unreachable service, a book it does not have, and a response it cannot
-     * read all come back as null, and the screen simply keeps saying what the file said.
+     * Never throws, and never returns a silent null: an unreachable service, a book it does not
+     * have, and a response it cannot read are three different things, and the screen says which.
      */
-    suspend fun lookUp(isbn: String?, title: String, author: String): OutsideBook? {
+    suspend fun lookUp(isbn: String?, title: String, author: String): OutsideResult {
         val name = title.trim()
-        if (name.isEmpty()) return null
+        if (name.isEmpty()) return OutsideResult.Nothing
         val url = buildString {
             append(BASE).append("/search.json?")
             val isbnDigits = isbn.orEmpty().filter { it.isDigit() || it.equals('X', ignoreCase = true) }
@@ -56,10 +70,12 @@ class OpenLibrary(
         }
         val body = try {
             fetch(url)
+        } catch (_: SourceUnavailable) {
+            return OutsideResult.Offline
         } catch (_: Throwable) {
-            return null
+            return OutsideResult.Failed
         }
-        return parse(body)?.takeIf { it.hasAnything }
+        return parseResult(body)
     }
 
     companion object {
@@ -67,6 +83,23 @@ class OpenLibrary(
 
         /** The name recorded on the book, so the screen can say where it came from. */
         const val SOURCE = "openlibrary"
+
+        /**
+         * The whole answer, as one of the three endings: an empty document list means the
+         * catalogue answered and knows nothing, which is not the same as an answer it could not
+         * read, and not the same as a service that never answered at all.
+         */
+        fun parseResult(json: String): OutsideResult {
+            val root = try {
+                JSONObject(json)
+            } catch (_: Throwable) {
+                return OutsideResult.Failed
+            }
+            val docs = root.optJSONArray("docs") ?: return OutsideResult.Failed
+            if (docs.length() == 0) return OutsideResult.Nothing
+            val book = parse(json) ?: return OutsideResult.Failed
+            return if (book.hasAnything) OutsideResult.Found(book) else OutsideResult.Nothing
+        }
 
         /**
          * Reads the one document the search returned. Kept apart from the fetch so it can be

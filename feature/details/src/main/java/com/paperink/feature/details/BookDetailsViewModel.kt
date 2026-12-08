@@ -3,6 +3,8 @@ package com.paperink.feature.details
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.paperink.core.data.online.OpenLibrary
+import com.paperink.core.data.online.OutsideResult
+import com.paperink.core.data.prefs.PreferencesRepository
 import com.paperink.core.data.repo.BookRepository
 import com.paperink.core.data.repo.CollectionRepository
 import com.paperink.core.data.repo.LibraryImporter
@@ -34,10 +36,14 @@ class BookDetailsViewModel(
     private val collections: CollectionRepository,
     private val importer: LibraryImporter,
     private val outside: OpenLibrary,
+    private val preferences: PreferencesRepository,
     private val bookId: Long,
 ) : ViewModel() {
 
     private val draft = MutableStateFlow(Draft())
+
+    /** Where the one look at the catalogue stands; the screen says it in words. */
+    private val outsideState = MutableStateFlow<OutsideLookup>(OutsideLookup.Idle)
 
     /**
      * One look at the public catalogue per open book, and only when the file left a gap.
@@ -51,19 +57,38 @@ class BookDetailsViewModel(
         viewModelScope.launch {
             val book = books.observeBook(bookId).filterNotNull().first()
             if (book.author.isNotBlank() && book.description.isNotBlank()) return@launch
+            // The switch is read before anything is sent: when it is off, no request is made at
+            // all, and the screen says the lookup was not attempted rather than looking stuck.
+            if (!preferences.preferences.first().onlineMetadata) {
+                outsideState.value = OutsideLookup.Off
+                return@launch
+            }
+            outsideState.value = OutsideLookup.Looking
             // The request blocks, so it runs off the main thread: on it, Android would refuse the
             // call outright and the lookup would never fill anything.
-            val found = withContext(Dispatchers.IO) {
+            val result = withContext(Dispatchers.IO) {
                 outside.lookUp(
                     isbn = book.isbn.takeIf { it.isNotBlank() },
                     title = book.title,
                     author = book.author,
                 )
-            } ?: return@launch
+            }
+            if (result !is OutsideResult.Found) {
+                outsideState.value = when (result) {
+                    OutsideResult.Nothing -> OutsideLookup.Nothing
+                    OutsideResult.Offline -> OutsideLookup.Offline
+                    else -> OutsideLookup.Failed
+                }
+                return@launch
+            }
+            val found = result.book
             val current = books.getBook(bookId) ?: return@launch
             val authorFromOutside = current.author.isBlank() && !found.author.isNullOrBlank()
             val blurbFromOutside = current.description.isBlank() && !found.blurb.isNullOrBlank()
-            if (!authorFromOutside && !blurbFromOutside) return@launch
+            if (!authorFromOutside && !blurbFromOutside) {
+                outsideState.value = OutsideLookup.Nothing
+                return@launch
+            }
             books.save(
                 current.copy(
                     author = if (authorFromOutside) found.author.orEmpty() else current.author,
@@ -73,6 +98,7 @@ class BookDetailsViewModel(
                     outsideUrl = found.url.orEmpty(),
                 ),
             )
+            outsideState.value = OutsideLookup.Found(found.url.orEmpty())
         }
     }
 
@@ -81,7 +107,8 @@ class BookDetailsViewModel(
         collections.observeCollections(),
         collections.observeCollectionIdsForBook(bookId),
         draft,
-    ) { book, allCollections, ids, local ->
+        outsideState,
+    ) { book, allCollections, ids, local, outsideNow ->
         BookDetailsState(
             isLoading = false,
             book = book,
@@ -94,6 +121,7 @@ class BookDetailsViewModel(
             confirmDelete = local.confirmDelete,
             collectionPickerOpen = local.collectionPickerOpen,
             deleted = local.deleted,
+            outside = outsideNow,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookDetailsState())
 

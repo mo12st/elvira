@@ -23,8 +23,14 @@ sealed interface TranslationOutcome {
     /** The text is already in the language being asked for. */
     data object SameLanguage : TranslationOutcome
 
-    /** The model is not on the phone and the download was not allowed to start. */
-    data object NeedsDownload : TranslationOutcome
+    /** The model is not on the phone yet, and nobody has agreed to the download. */
+    data class NeedsDownload(val approximateBytes: Long) : TranslationOutcome
+
+    /** The person agreed, but the phone is not on Wi-Fi, so nothing was fetched. */
+    data object NeedsWifi : TranslationOutcome
+
+    /** There is no connection at all, so nothing could be fetched. */
+    data object NoNetwork : TranslationOutcome
 
     /** Nothing came back: no connection, a language the model does not carry, or a failure. */
     data object Failed : TranslationOutcome
@@ -41,6 +47,24 @@ sealed interface TranslationOutcome {
 class TranslationService(context: Context) {
 
     private val appContext = context.applicationContext
+
+    companion object {
+        /**
+         * What one ML Kit language model weighs, near enough to tell someone what they are
+         * agreeing to. It is the figure Google publishes for these models, not a measurement of
+         * this phone's download.
+         */
+        const val MODEL_BYTES_APPROX = 30L * 1024 * 1024
+    }
+
+    /** True when the phone has any working connection. */
+    fun isOnline(): Boolean {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 
     /** True when the phone is on Wi-Fi, which is the only network a model download is allowed on. */
     fun isOnWifi(): Boolean {
@@ -81,11 +105,26 @@ class TranslationService(context: Context) {
             .build()
         val translator = Translation.getClient(options)
         return try {
-            if (!modelsAreHere(source, destination)) {
-                // Consent and Wi-Fi are both required before anything is fetched.
-                if (!allowDownload || !isOnWifi()) return TranslationOutcome.NeedsDownload
-                val conditions = DownloadConditions.Builder().build()
-                translator.downloadModelIfNeeded(conditions).awaitTask()
+            val plan = planFor(
+                modelsHere = modelsAreHere(source, destination),
+                allowDownload = allowDownload,
+                onWifi = isOnWifi(),
+                online = isOnline(),
+            )
+            when (plan) {
+                TranslationPlan.TRANSLATE -> Unit
+                TranslationPlan.NO_NETWORK -> return TranslationOutcome.NoNetwork
+                TranslationPlan.ASK_FIRST -> return TranslationOutcome.NeedsDownload(MODEL_BYTES_APPROX)
+                TranslationPlan.WAIT_FOR_WIFI -> return TranslationOutcome.NeedsWifi
+                TranslationPlan.DOWNLOAD_THEN_TRANSLATE -> {
+                    // Both gates passed; the download conditions carry the Wi-Fi rule as well, so
+                    // the platform refuses it even if the connection changes between the check
+                    // above and the request itself.
+                    val conditions = DownloadConditions.Builder()
+                        .requireWifi()
+                        .build()
+                    translator.downloadModelIfNeeded(conditions).awaitTask()
+                }
             }
             val translated = translator.translate(text).awaitTask()
             TranslationOutcome.Done(translated, source, destination)
@@ -108,6 +147,32 @@ class TranslationService(context: Context) {
             false
         }
     }
+}
+
+/** What has to happen before text can be translated, decided in one place so it can be tested. */
+internal enum class TranslationPlan {
+    /** The models are here: translate, with no network involved. */
+    TRANSLATE,
+    DOWNLOAD_THEN_TRANSLATE,
+    /** Agreed to nothing yet. */
+    ASK_FIRST,
+    /** Agreed, but not on Wi-Fi. */
+    WAIT_FOR_WIFI,
+    /** No connection at all. */
+    NO_NETWORK,
+}
+
+internal fun planFor(
+    modelsHere: Boolean,
+    allowDownload: Boolean,
+    onWifi: Boolean,
+    online: Boolean,
+): TranslationPlan = when {
+    modelsHere -> TranslationPlan.TRANSLATE
+    !online -> TranslationPlan.NO_NETWORK
+    !allowDownload -> TranslationPlan.ASK_FIRST
+    !onWifi -> TranslationPlan.WAIT_FOR_WIFI
+    else -> TranslationPlan.DOWNLOAD_THEN_TRANSLATE
 }
 
 /** Waits for a Play Services task without pulling in another library for it. */

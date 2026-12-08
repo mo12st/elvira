@@ -404,6 +404,7 @@ fun PaperInkApp(container: AppContainer) {
                             vocabularyCount = wordCount,
                             quoteCount = quoteCount,
                             noteCount = noteCount,
+                            onlineMetadata = prefs.onlineMetadata,
                         ),
                         // Only the preference is written here. The root effect above is the one
                         // place that applies a language, and it does it once the choice is
@@ -422,6 +423,9 @@ fun PaperInkApp(container: AppContainer) {
                         },
                         onTheme = { value -> scope.launch { container.preferences.setThemeMode(value) } },
                         onFontScale = { value -> scope.launch { container.preferences.setFontScale(value) } },
+                        onOnlineMetadata = { value ->
+                            scope.launch { container.preferences.setOnlineMetadata(value) }
+                        },
                         onScanFolder = {
                             container.scanRequest.value = true
                             navController.navigate(Routes.LIBRARY)
@@ -578,7 +582,14 @@ fun PaperInkApp(container: AppContainer) {
                     val vm: BookDetailsViewModel = viewModel(
                         factory = viewModelFactory {
                             initializer {
-                                BookDetailsViewModel(container.books, container.collections, container.importer, container.outside, bookId)
+                                BookDetailsViewModel(
+                                    container.books,
+                                    container.collections,
+                                    container.importer,
+                                    container.outside,
+                                    container.preferences,
+                                    bookId,
+                                )
                             }
                         },
                     )

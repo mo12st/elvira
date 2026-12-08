@@ -33,6 +33,11 @@ data class AppPreferences(
     val readerOrientation: String = "auto",
     /** True once the phone has been looked through on its own, so it is not done again. */
     val phoneScanDone: Boolean = false,
+    /**
+     * Whether Elvira may ask a public catalogue about a book whose own file left a gap in its
+     * author or description. On by default, and the screen says so when it is off.
+     */
+    val onlineMetadata: Boolean = true,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -50,6 +55,7 @@ class PreferencesRepository(private val context: Context) {
         val readerBrightness = stringPreferencesKey("reader_brightness")
         val readerOrientation = stringPreferencesKey("reader_orientation")
         val phoneScanDone = booleanPreferencesKey("phone_scan_done")
+        val onlineMetadata = booleanPreferencesKey("online_metadata")
     }
 
     val preferences: Flow<AppPreferences> = context.paperInkStore.data.map { prefs ->
@@ -66,6 +72,7 @@ class PreferencesRepository(private val context: Context) {
             readerBrightness = prefs[Keys.readerBrightness] ?: "system",
             readerOrientation = prefs[Keys.readerOrientation] ?: "auto",
             phoneScanDone = prefs[Keys.phoneScanDone] ?: false,
+            onlineMetadata = prefs[Keys.onlineMetadata] ?: true,
         )
     }
 
@@ -111,6 +118,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setFontScale(value: String) {
         context.paperInkStore.edit { it[Keys.fontScale] = value }
+    }
+
+    suspend fun setOnlineMetadata(value: Boolean) {
+        context.paperInkStore.edit { it[Keys.onlineMetadata] = value }
     }
 
     suspend fun setPhoneScanDone(value: Boolean) {

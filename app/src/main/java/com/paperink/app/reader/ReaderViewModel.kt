@@ -41,7 +41,7 @@ import java.io.File
 enum class ReaderProblem { NOT_FOUND, NO_FILE, UNREADABLE, TOO_LARGE, EMPTY, UNSUPPORTED, PDF_FAILED }
 
 /** Why a translation did not produce a result. Each one has its own line on screen. */
-enum class TranslationProblem { NO_TEXT, SAME_LANGUAGE, FAILED, NEEDS_WIFI }
+enum class TranslationProblem { NO_TEXT, SAME_LANGUAGE, FAILED, NEEDS_WIFI, NO_NETWORK }
 
 /**
  * The lookup sheet's state: what he selected, what came back, and what he decided to keep.
@@ -555,8 +555,12 @@ class ReaderViewModel(
                     is TranslationOutcome.Done -> sheet.copy(result = outcome.text, busy = false)
                     TranslationOutcome.SameLanguage ->
                         sheet.copy(busy = false, problem = TranslationProblem.SAME_LANGUAGE)
-                    TranslationOutcome.NeedsDownload ->
+                    is TranslationOutcome.NeedsDownload ->
                         sheet.copy(busy = false, problem = TranslationProblem.NEEDS_WIFI)
+                    TranslationOutcome.NeedsWifi ->
+                        sheet.copy(busy = false, problem = TranslationProblem.NEEDS_WIFI)
+                    TranslationOutcome.NoNetwork ->
+                        sheet.copy(busy = false, problem = TranslationProblem.NO_NETWORK)
                     TranslationOutcome.Failed ->
                         sheet.copy(busy = false, problem = TranslationProblem.FAILED)
                 }

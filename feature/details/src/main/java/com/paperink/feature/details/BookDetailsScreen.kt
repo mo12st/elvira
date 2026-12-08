@@ -260,6 +260,27 @@ fun BookDetailsScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                 )
             }
+            // The catalogue is only ever asked about this one book, and whatever came of it is
+            // said here in a line of its own: no spinning row, and no silence that reads as stuck.
+            when (val look = state.outside) {
+                OutsideLookup.Looking, OutsideLookup.Nothing, OutsideLookup.Offline,
+                OutsideLookup.Off, OutsideLookup.Failed,
+                -> Text(
+                    text = stringResource(
+                        when (look) {
+                            OutsideLookup.Looking -> R.string.book_details_outside_looking
+                            OutsideLookup.Nothing -> R.string.book_details_outside_nothing
+                            OutsideLookup.Offline -> R.string.book_details_outside_offline
+                            OutsideLookup.Off -> R.string.book_details_outside_off
+                            else -> R.string.book_details_outside_failed
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                )
+                else -> Unit
+            }
 
             Spacer(Modifier.height(16.dp))
             Eyebrow(stringResource(R.string.book_details_details), modifier = Modifier.padding(horizontal = 20.dp))

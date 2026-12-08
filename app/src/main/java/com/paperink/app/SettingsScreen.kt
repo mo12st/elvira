@@ -45,6 +45,7 @@ import com.paperink.core.designsystem.component.IconBooks
 import com.paperink.core.designsystem.component.IconCheck
 import com.paperink.core.designsystem.component.IconChevronDown
 import com.paperink.core.designsystem.component.IconNote
+import com.paperink.core.designsystem.component.IconSearch
 import com.paperink.core.designsystem.component.IconPerson
 import com.paperink.core.designsystem.component.IconSun
 import com.paperink.core.designsystem.component.IconTextPage
@@ -65,6 +66,8 @@ data class SettingsState(
     val vocabularyCount: Int = 0,
     val quoteCount: Int = 0,
     val noteCount: Int = 0,
+    /** Whether Elvira may ask a public catalogue about one book at a time. */
+    val onlineMetadata: Boolean = true,
 )
 
 /** Which picker is open. One at a time, because only one can be on screen. */
@@ -86,6 +89,7 @@ fun SettingsScreen(
     onTheme: (String) -> Unit,
     onFontScale: (String) -> Unit,
     onScanFolder: () -> Unit,
+    onOnlineMetadata: (Boolean) -> Unit = {},
     onChangePicture: () -> Unit,
     onOpenVocabulary: () -> Unit = {},
     onOpenQuotes: () -> Unit = {},
@@ -158,8 +162,21 @@ fun SettingsScreen(
                     value = stringResource(R.string.settings_scan_value),
                     onClick = onScanFolder,
                 )
+                SettingRow(
+                    glyph = { IconSearch(palette.ink, 22.dp) },
+                    title = stringResource(R.string.settings_online_title),
+                    value = stringResource(
+                        if (state.onlineMetadata) {
+                            R.string.settings_online_on
+                        } else {
+                            R.string.settings_online_off
+                        },
+                    ),
+                    onClick = { onOnlineMetadata(!state.onlineMetadata) },
+                )
             }
             Note(stringResource(R.string.settings_phone_note))
+            Note(stringResource(R.string.settings_online_note))
 
             SectionLabel(stringResource(R.string.settings_section_knowledge))
             Block {

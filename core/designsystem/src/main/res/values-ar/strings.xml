@@ -279,6 +279,16 @@
     <string name="reader_translate_title">الترجمة</string>
     <string name="reader_translate_busy">تُترجم على هذا الهاتف</string>
     <string name="reader_translate_same">هذا النص باللغة نفسها التي يعمل بها التطبيق.</string>
+    <string name="settings_online_title">بيانات الكتب من الإنترنت</string>
+    <string name="settings_online_on">مفعّل</string>
+    <string name="settings_online_off">متوقّف</string>
+    <string name="settings_online_note">حين لا يحمل ملف الكتاب اسم المؤلف أو الوصف، قد تسأل إلفيرا مكتبة Open Library عن هذا الكتاب وحده: عنوانه ومؤلفه، أو رقم ISBN إن كان في الملف. لا يخرج من الموبايل شيء آخر عن الكتاب أو مكتبتك أو ملاحظاتك أو مكان الملف. والترجمة لا تحتاج اتصالًا بعد تنزيل نموذجها.</string>
+    <string name="book_details_outside_looking">جارٍ البحث عن هذا الكتاب…</string>
+    <string name="book_details_outside_nothing">المكتبة العامة لا تعرف شيئًا عن هذا الكتاب.</string>
+    <string name="book_details_outside_offline">لا يوجد اتصال، فلم تُسأل المكتبة.</string>
+    <string name="book_details_outside_off">بيانات الإنترنت متوقّفة في الإعدادات، فلم تُسأل المكتبة.</string>
+    <string name="book_details_outside_failed">أجابت المكتبة بشيء لم تستطع إلفيرا قراءته.</string>
+    <string name="reader_translate_no_network">لا يوجد اتصال الآن. أول ترجمة بين لغتين تحتاج اتصالًا مرة واحدة لتنزيل نموذجها.</string>
     <string name="reader_translate_wifi">هذه اللغة تحتاج نموذجها مرة واحدة، نحو ٣٠ ميغابايت، والنموذج وحده هو ما ينزل: النص لا يخرج من الموبايل. اتصل بشبكة واي فاي ثم أعد المحاولة لتنزيله.</string>
     <string name="reader_translate_failed">لم تصل الترجمة. أعد المحاولة.</string>
     <string name="reader_translate_close">إغلاق</string>

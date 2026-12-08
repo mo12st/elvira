@@ -271,6 +271,16 @@
     <string name="reader_translate_title">Translation</string>
     <string name="reader_translate_busy">Translating on this phone</string>
     <string name="reader_translate_same">This text is already in the app\'s language.</string>
+    <string name="settings_online_title">Online book details</string>
+    <string name="settings_online_on">On</string>
+    <string name="settings_online_off">Off</string>
+    <string name="settings_online_note">When a book\'s own file has no author or description, Elvira may ask Open Library about that one book: its title and author, or its ISBN if the file carries one. Nothing else about the book, your library, your notes or where the file sits leaves the phone. Translations need no connection once their model is downloaded.</string>
+    <string name="book_details_outside_looking">Looking this book up…</string>
+    <string name="book_details_outside_nothing">The public catalogue knows nothing about this book.</string>
+    <string name="book_details_outside_offline">No connection, so the catalogue was not asked.</string>
+    <string name="book_details_outside_off">Online details are off in Settings, so the catalogue was not asked.</string>
+    <string name="book_details_outside_failed">The catalogue answered with something Elvira could not read.</string>
+    <string name="reader_translate_no_network">There is no connection right now. The first translation of a language pair needs one, once, to fetch its model.</string>
     <string name="reader_translate_wifi">This language pair needs its model once, about 30 MB, and only the model is downloaded: the text never leaves the phone. Connect to Wi-Fi, then try again to download it.</string>
     <string name="reader_translate_failed">The translation did not come back. Try again.</string>
     <string name="reader_translate_close">Close</string>
