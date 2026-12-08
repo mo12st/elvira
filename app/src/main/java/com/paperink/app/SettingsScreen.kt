@@ -95,6 +95,8 @@ fun SettingsScreen(
     onOpenQuotes: () -> Unit = {},
     onOpenNotes: () -> Unit = {},
     onBack: () -> Unit,
+    /** Where the page starts, in pixels. Only the frame that shows one section uses it. */
+    initialScroll: Int = 0,
 ) {
     val palette = PaperTheme.palette
     var picker by remember { mutableStateOf<Picker?>(null) }
@@ -103,7 +105,7 @@ fun SettingsScreen(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(initialScroll))
                 .padding(bottom = 28.dp),
         ) {
             Header(onBack)

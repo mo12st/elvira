@@ -711,6 +711,37 @@ class PaperScreens {
         return file
     }
 
+    /**
+     * The phone section of settings, scrolled to it: the scan row, the online-details row, and the
+     * two notes under them. The switch is shown off here, because the off state is the one that has
+     * to read honestly.
+     */
+    @Test
+    fun settingsPhoneSection() {
+        listOf("en" to false, "ar" to true).forEach { (locale, rtl) ->
+            paparazzi.unsafeUpdateConfig(deviceConfig = phone(locale, rtl))
+            paparazzi.snapshot(name = "settings_phone_$locale") {
+                PaperTheme(mode = ThemeMode.LIGHT) {
+                    SettingsScreen(
+                        state = SettingsState(
+                            language = if (locale == "ar") "ar" else "en",
+                            theme = "light",
+                            fontScale = "default",
+                            folderName = null,
+                            versionName = "0.7.13",
+                            packageName = "com.paperink",
+                            hasAvatar = false,
+                            onlineMetadata = false,
+                        ),
+                        onLanguage = {}, onTheme = {}, onFontScale = {},
+                        onScanFolder = {}, onChangePicture = {}, onBack = {},
+                        initialScroll = 820,
+                    )
+                }
+            }
+        }
+    }
+
     /** The sepia reading palette, on the screen that offers it. No books, no numbers. */
     @Test
     fun settingsSepia() {
