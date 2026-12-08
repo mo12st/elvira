@@ -85,7 +85,6 @@ fun SettingsScreen(
     onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit,
     onFontScale: (String) -> Unit,
-    onChooseFolder: () -> Unit,
     onScanFolder: () -> Unit,
     onChangePicture: () -> Unit,
     onOpenVocabulary: () -> Unit = {},
@@ -152,27 +151,13 @@ fun SettingsScreen(
 
             SectionLabel(stringResource(R.string.settings_section_phone))
             Block {
+                // No folder to pick: the books are found through the phone's own index.
                 SettingRow(
                     glyph = { IconBooks(palette.ink, 22.dp) },
-                    title = stringResource(R.string.settings_folder),
-                    value = state.folderName ?: stringResource(R.string.settings_library_none),
-                    opens = false,
+                    title = stringResource(R.string.library_scan_phone),
+                    value = stringResource(R.string.settings_scan_value),
+                    onClick = onScanFolder,
                 )
-                // The two actions stay on the row, one tap each, as they were before.
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_library_scan),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.accent,
-                        modifier = Modifier.clickable(onClick = onScanFolder).padding(end = 20.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_library_change),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.inkMuted,
-                        modifier = Modifier.clickable(onClick = onChooseFolder),
-                    )
-                }
             }
             Note(stringResource(R.string.settings_phone_note))
 

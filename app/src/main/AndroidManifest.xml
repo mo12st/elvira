@@ -9,6 +9,10 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- From Android 11 this is the only grant that opens the phone's index of documents, which
+         is how Elvira finds the books already on the phone without asking for a folder. The
+         system grants it on its own screen, and the app works without it: nothing is read. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
 
     <application

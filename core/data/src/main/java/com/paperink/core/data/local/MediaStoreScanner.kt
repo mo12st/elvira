@@ -13,17 +13,26 @@ import kotlinx.coroutines.withContext
 /**
  * Finds the books already on the phone without asking for a folder.
  *
- * It asks the phone's own index of files, not the file system: on Android 10 that index covers
- * shared storage, which is where a book arrives from a chat, a browser or a download. Two
- * places stay invisible to it, and they are why the folder picker is still there: a file inside
- * another app's private folder, and on Android 13 and up a non-media file the app does not own.
+ * It asks the phone's own index of files, not the file system, so no folder has to be picked.
+ * From Android 11 that index needs the "all files" access; a file inside another app's private
+ * folder stays invisible either way, and that is the one limit worth stating plainly.
  */
 class MediaStoreScanner(private val context: Context) {
 
-    /** Reading shared storage needs the one permission; without it there is nothing to ask. */
+    /**
+     * Whether the phone's file index can be read right now.
+     *
+     * From Android 11 the index of documents is only readable with "all files" access, which the
+     * system grants on its own screen; before that it is the one storage permission. Either way
+     * the answer is checked, never assumed.
+     */
     fun canRead(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            android.os.Environment.isExternalStorageManager()
+        } else {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        }
 
     suspend fun scan(onProgress: (Int) -> Unit = {}): ScanReport = withContext(Dispatchers.IO) {
         if (!canRead()) {

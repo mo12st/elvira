@@ -215,8 +215,8 @@ class PaperScreens {
             onImport = {},
             onDismissMessage = {},
             onRescanMissing = {},
-            onChooseFolder = {},
-            onScanFolder = {},
+            phoneAccess = true,
+            onRequestPhoneAccess = {},
         )
     }
 
@@ -242,7 +242,7 @@ class PaperScreens {
                 folderName = "Download", versionName = "0.6.0", packageName = "com.paperink",
                 hasAvatar = false,
             ),
-            onLanguage = {}, onTheme = {}, onFontScale = {}, onChooseFolder = {},
+            onLanguage = {}, onTheme = {}, onFontScale = {}, 
             onScanFolder = {}, onChangePicture = {}, onBack = {},
         )
     }
@@ -259,7 +259,7 @@ class PaperScreens {
                         folderName = null, versionName = "0.7.6", packageName = "com.paperink",
                         hasAvatar = false,
                     ),
-                    onLanguage = {}, onTheme = {}, onFontScale = {}, onChooseFolder = {},
+                    onLanguage = {}, onTheme = {}, onFontScale = {}, 
                     onScanFolder = {}, onChangePicture = {}, onBack = {},
                 )
             }
@@ -280,7 +280,7 @@ class PaperScreens {
                             folderName = null, versionName = "0.7.6", packageName = "com.paperink",
                             hasAvatar = false,
                         ),
-                        onLanguage = {}, onTheme = {}, onFontScale = {}, onChooseFolder = {},
+                        onLanguage = {}, onTheme = {}, onFontScale = {}, 
                         onScanFolder = {}, onChangePicture = {}, onBack = {},
                     )
                     com.paperink.app.PickerSheet(
@@ -643,7 +643,7 @@ class PaperScreens {
                         onLanguage = {},
                         onTheme = {},
                         onFontScale = {},
-                        onChooseFolder = {},
+                        
                         onScanFolder = {},
                         onChangePicture = {},
                         onBack = {},
@@ -724,7 +724,7 @@ class PaperScreens {
                             folderName = "Download", versionName = "0.6.0", packageName = "com.paperink",
                             hasAvatar = false,
                         ),
-                        onLanguage = {}, onTheme = {}, onFontScale = {}, onChooseFolder = {},
+                        onLanguage = {}, onTheme = {}, onFontScale = {}, 
                         onScanFolder = {}, onChangePicture = {}, onBack = {},
                     )
                 }
@@ -741,7 +741,7 @@ class PaperScreens {
                     folderName = "Download", versionName = "0.6.0", packageName = "com.paperink",
                     hasAvatar = false,
                 ),
-                onLanguage = {}, onTheme = {}, onFontScale = {}, onChooseFolder = {},
+                onLanguage = {}, onTheme = {}, onFontScale = {}, 
                 onScanFolder = {}, onChangePicture = {}, onBack = {},
             )
         }

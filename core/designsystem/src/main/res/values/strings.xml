@@ -343,4 +343,9 @@
     <string name="library_scan_badge">Scan</string>
     <string name="book_details_from_outside">Author and blurb from Open Library, not from the file.</string>
     <string name="book_details_outside_source">Outside source</string>
+    <string name="library_scan_needs_access">Elvira cannot see the books on this phone yet</string>
+    <string name="library_scan_allow">Allow</string>
+    <string name="library_scan_phone_looking">Looking on this phone… %1$d found</string>
+    <string name="library_empty_body_auto">Elvira finds the books on this phone by itself. Nothing is uploaded and nothing leaves the device.</string>
+    <string name="settings_scan_value">Look for the books on this phone</string>
 </resources>

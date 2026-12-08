@@ -93,8 +93,9 @@ fun LibraryScreen(
     onImport: () -> Unit,
     onDismissMessage: () -> Unit,
     onRescanMissing: () -> Unit,
-    onChooseFolder: () -> Unit,
-    onScanFolder: () -> Unit,
+    /** True when Elvira is allowed to see the books on the phone, so the row can say which step is next. */
+    phoneAccess: Boolean = false,
+    onRequestPhoneAccess: () -> Unit = {},
     onScanPhone: () -> Unit = {},
 ) {
     val palette = PaperTheme.palette
@@ -106,17 +107,6 @@ fun LibraryScreen(
             onClearSelection = onClearSelection,
             onAddBook = onAddBook,
         )
-
-        // Sort and view always say what they are set to, instead of only appearing when their
-        // menu is open. Tapping the row opens the same choices as before.
-        if (state.books.isNotEmpty() && !state.searchOpen && state.selection.isEmpty() && state.menu == LibraryMenu.NONE) {
-            LibraryControls(
-                sort = state.sort,
-                view = state.view,
-                onSort = { onOpenMenu(LibraryMenu.SORT) },
-                onView = { onOpenMenu(LibraryMenu.VIEW) },
-            )
-        }
 
         if (state.menu == LibraryMenu.SORT) {
             SortRow(current = state.sort, onSort = onSort)
@@ -137,13 +127,17 @@ fun LibraryScreen(
             onFilter = onFilter,
         )
 
-        ScanRow(
-            folder = state.folder,
-            scanning = state.scanning,
-            found = state.scanFound,
-            onChoose = onChooseFolder,
-            onScan = onScanFolder,
-        )
+        // With an empty library the empty state already carries this action, so the row would be
+        // a second way to start the same scan.
+        if (!state.hasNoBooksAtAll) {
+            PhoneBooksRow(
+                phoneAccess = phoneAccess,
+                scanning = state.scanning,
+                found = state.scanFound,
+                onScan = onScanPhone,
+                onRequestAccess = onRequestPhoneAccess,
+            )
+        }
 
         state.importProgress?.let { progress -> ImportProgressRow(progress) }
 
@@ -153,12 +147,16 @@ fun LibraryScreen(
 
         Box(Modifier.weight(1f)) {
             when {
+                // An empty library leads with the automatic discovery, because that is the step
+                // that fills it. Importing one file stays as the quieter second way in.
                 state.hasNoBooksAtAll -> EmptyState(
                     eyebrow = stringResource(R.string.brand_eyebrow),
                     title = stringResource(R.string.library_empty_title),
-                    body = stringResource(R.string.home_empty_body),
-                    primaryLabel = stringResource(R.string.action_add_book),
-                    onPrimary = onAddBook,
+                    body = stringResource(R.string.library_empty_body_auto),
+                    primaryLabel = stringResource(
+                        if (phoneAccess) R.string.library_scan_phone else R.string.library_scan_allow,
+                    ),
+                    onPrimary = if (phoneAccess) onScanPhone else onRequestPhoneAccess,
                     secondaryLabel = stringResource(R.string.action_import),
                     onSecondary = onImport,
                 )
@@ -291,19 +289,22 @@ private fun LibraryHeader(
  * one; afterwards it names the folder and offers another look, so a person picks a folder
  * once and never picks a file again.
  */
+/**
+ * The one row about the books already on the phone.
+ *
+ * Elvira reads the phone's own index of files; there is no folder to pick. On Android 11 and up
+ * that index is only readable with the "all files" access, which the system grants on its own
+ * settings screen, so the row says which step is next instead of offering a picker.
+ */
 @Composable
-private fun ScanRow(
-    folder: BookFolder?,
+private fun PhoneBooksRow(
+    phoneAccess: Boolean,
     scanning: Boolean,
     found: Int,
-    onChoose: () -> Unit,
     onScan: () -> Unit,
-    onScanPhone: () -> Unit = {},
+    onRequestAccess: () -> Unit,
 ) {
     val palette = PaperTheme.palette
-    // One line: what it is about, then the actions. The paragraph that used to sit here is gone
-    // from the shelf; what it promised (nothing leaves the phone) is said where it is earned, in
-    // the message that comes back after a scan.
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -312,66 +313,29 @@ private fun ScanRow(
     ) {
         Text(
             text = when {
-                folder == null -> stringResource(R.string.library_scan_prompt)
-                scanning -> stringResource(R.string.library_scan_looking, folder.name, found)
-                else -> stringResource(R.string.library_scan_folder, folder.name)
+                scanning -> stringResource(R.string.library_scan_phone_looking, found)
+                phoneAccess -> stringResource(R.string.library_scan_prompt)
+                else -> stringResource(R.string.library_scan_needs_access)
             },
             style = MaterialTheme.typography.bodySmall,
             color = palette.inkMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            // The label takes whatever the actions leave, so it is cut only when it truly does
-            // not fit, instead of halving the free space with an empty spacer.
             modifier = Modifier.weight(1f),
         )
-        when {
-            folder == null -> {
-                Text(
-                    text = stringResource(R.string.library_scan_phone),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.accent,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onScanPhone)
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.library_scan_choose),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onChoose)
-                        .padding(start = 6.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
-                )
-            }
-
-            scanning -> Unit
-
-            else -> {
-                Text(
-                    text = stringResource(R.string.library_scan_again),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.accent,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onScan)
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.library_scan_change),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onChoose)
-                        .padding(start = 6.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
-                )
-            }
+        if (!scanning) {
+            Text(
+                text = stringResource(
+                    if (phoneAccess) R.string.library_scan_again else R.string.library_scan_allow,
+                ),
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.accent,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = if (phoneAccess) onScan else onRequestAccess)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -572,58 +536,6 @@ private fun FilterRow(
 }
 
 /** The shelf's two controls, as rows that carry their own current value. */
-@Composable
-private fun LibraryControls(
-    sort: LibrarySort,
-    view: LibraryView,
-    onSort: () -> Unit,
-    onView: () -> Unit,
-) {
-    val palette = PaperTheme.palette
-    // One line, no card: two controls that say what they are set to, on the same row, so the
-    // shelf starts where it should. The tonal block they used to sit in carried two full rows of
-    // height for two words.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        InlineControl(
-            glyph = { IconList(palette.inkMuted, size = 13.dp) },
-            label = stringResource(
-                when (sort) {
-                    LibrarySort.RECENT -> R.string.library_sort_recent
-                    LibrarySort.TITLE -> R.string.library_sort_title
-                    LibrarySort.AUTHOR -> R.string.library_sort_author
-                    LibrarySort.RATING -> R.string.library_sort_rating
-                    LibrarySort.YEAR -> R.string.library_sort_year
-                },
-            ),
-            onClick = onSort,
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = "·",
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.inkMuted.copy(alpha = 0.5f),
-        )
-        Spacer(Modifier.width(6.dp))
-        InlineControl(
-            glyph = { IconGrid(palette.inkMuted, size = 13.dp) },
-            label = stringResource(
-                when (view) {
-                    LibraryView.GRID -> R.string.library_view_grid
-                    LibraryView.LIST -> R.string.library_view_list
-                    LibraryView.SHELF -> R.string.library_view_shelf
-                },
-            ),
-            onClick = onView,
-        )
-    }
-}
-
-/** One quiet control on the shelf's control line: a small glyph, the current value, no box. */
 @Composable
 private fun InlineControl(
     glyph: @Composable () -> Unit,

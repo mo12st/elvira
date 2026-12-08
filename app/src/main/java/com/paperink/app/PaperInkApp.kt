@@ -199,11 +199,42 @@ fun PaperInkApp(container: AppContainer) {
                         }
                     }
 
+                    // The books on the phone are found through its own index, so the only step is
+                    // the system's "all files" screen. Coming back from it, the answer is read
+                    // again and a scan starts only when the access was really granted.
+                    val phoneAccess = remember { mutableStateOf(container.phoneScanner.canRead()) }
                     val askForFiles = rememberLauncherForActivityResult(
                         contract = ActivityResultContracts.RequestPermission(),
                     ) { granted ->
                         scope.launch { container.preferences.setPhoneScanDone(true) }
+                        phoneAccess.value = container.phoneScanner.canRead()
                         if (granted) vm.scanPhone()
+                    }
+                    val openAllFiles = rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.StartActivityForResult(),
+                    ) {
+                        phoneAccess.value = container.phoneScanner.canRead()
+                        if (phoneAccess.value) {
+                            scope.launch { container.preferences.setPhoneScanDone(true) }
+                            vm.scanPhone()
+                        }
+                    }
+                    val requestPhoneAccess = {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                            val intent = Intent(
+                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                android.net.Uri.parse("package:" + context.packageName),
+                            )
+                            runCatching { openAllFiles.launch(intent) }
+                                .onFailure {
+                                    openAllFiles.launch(
+                                        Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+                                    )
+                                }
+                        } else {
+                            askForFiles.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                        }
+                        Unit
                     }
                     LaunchedEffect(Unit) {
                         val prefs = container.preferences.current()
@@ -211,14 +242,13 @@ fun PaperInkApp(container: AppContainer) {
                         if (container.phoneScanner.canRead()) {
                             container.preferences.setPhoneScanDone(true)
                             vm.scanPhone()
-                        } else if (android.os.Build.VERSION.SDK_INT < 33) {
-                            // From Android 13 there is no grant that covers documents, so asking
-                            // would be a prompt that can only be refused. The folder row is the
-                            // way in there.
+                        } else if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+                            // Before Android 11 the one storage permission can be asked for
+                            // directly, so it is asked once on the first open.
                             askForFiles.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
-                        } else {
-                            container.preferences.setPhoneScanDone(true)
                         }
+                        // From Android 11 the grant lives on the system's own screen; the shelf
+                        // carries the one action that opens it, so nothing is asked behind his back.
                     }
 
                     LibraryScreen(
@@ -249,8 +279,8 @@ fun PaperInkApp(container: AppContainer) {
                         },
                         onDismissMessage = vm::clearMessage,
                         onRescanMissing = vm::rescanMissing,
-                        onChooseFolder = { pickFolder.launch(null) },
-                        onScanFolder = vm::scanSavedFolder,
+                        phoneAccess = phoneAccess.value,
+                        onRequestPhoneAccess = requestPhoneAccess,
                         onScanPhone = vm::scanPhone,
                     )
                 }
@@ -392,7 +422,6 @@ fun PaperInkApp(container: AppContainer) {
                         },
                         onTheme = { value -> scope.launch { container.preferences.setThemeMode(value) } },
                         onFontScale = { value -> scope.launch { container.preferences.setFontScale(value) } },
-                        onChooseFolder = { pickFolder.launch(null) },
                         onScanFolder = {
                             container.scanRequest.value = true
                             navController.navigate(Routes.LIBRARY)

@@ -351,4 +351,9 @@
     <string name="library_scan_badge">ممسوح</string>
     <string name="book_details_from_outside">المؤلف والنبذة من Open Library، لا من الملف.</string>
     <string name="book_details_outside_source">المصدر الخارجي</string>
+    <string name="library_scan_needs_access">إلفيرا مش شايفة الكتب اللي على الموبايل لسه</string>
+    <string name="library_scan_allow">اسمح</string>
+    <string name="library_scan_phone_looking">بدوّر على الموبايل… لقيت %1$d</string>
+    <string name="library_empty_body_auto">إلفيرا بتلاقي الكتب اللي على الموبايل لوحدها. مفيش حاجة بتترفع ولا بتسيب الجهاز.</string>
+    <string name="settings_scan_value">ابحث عن الكتب على الموبايل</string>
 </resources>
