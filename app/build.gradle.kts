@@ -38,12 +38,12 @@ val hasSigningKey = keyStorePath != null &&
 
 android {
     namespace = "com.paperink.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.paperink"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         // Tesseract ships native libraries for four architectures. The phone is arm64, so the
         // other three are left out rather than carried in the APK.
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -98,6 +98,9 @@ android {
         // their own JVM with `--tests '*ScreenUiTest'`. See docs/testing.md.
         unitTests.all { test ->
             test.filter { excludeTestsMatching("com.paperink.app.ScreenUiTest") }
+            // The build machine is small: a test JVM that grows past this gets killed by the
+            // kernel (exit 137) instead of failing a test.
+            test.maxHeapSize = "900m"
         }
     }
 }

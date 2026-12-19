@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.paperink.feature.com.paperink.feature.home"
-    compileSdk = 34
+    compileSdk = 35
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
