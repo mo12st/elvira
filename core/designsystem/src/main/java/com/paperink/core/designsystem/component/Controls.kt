@@ -353,6 +353,8 @@ fun BookCover(
         }
         size.coerceAtLeast(7f)
     }
+    val minTitleSize = 9f
+    // Below this the word would be broken rather than set, so the plate goes without it.
     Box(
         modifier = modifier
             .width(width)
@@ -406,17 +408,21 @@ fun BookCover(
                 ),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = title,
-                style = plateStyle.copy(
-                    fontSize = fittedTitleSize.sp,
-                    lineHeight = (fittedTitleSize * 1.22f).sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = Color(0xFFF4F0E8),
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // A cover this small cannot carry a title without breaking the word in half, so it
+            // carries the plate and the author only. A 44dp thumbnail is a spine, not a cover.
+            if (fittedTitleSize >= minTitleSize) {
+                Text(
+                    text = title,
+                    style = plateStyle.copy(
+                        fontSize = fittedTitleSize.sp,
+                        lineHeight = (fittedTitleSize * 1.22f).sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = Color(0xFFF4F0E8),
+                    maxLines = 5,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = author.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
