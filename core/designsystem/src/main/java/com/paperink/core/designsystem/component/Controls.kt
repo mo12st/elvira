@@ -26,6 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
@@ -331,6 +334,25 @@ fun BookCover(
     val tone = palette.coverTones[(title.hashCode() and 0x7FFFFFFF) % palette.coverTones.size]
     val shape = RoundedCornerShape(radius)
     val titleSize = (width.value * 0.125f).coerceIn(9f, 19f)
+    // A cover's title has a narrow column to live in, and a single long word would otherwise be
+    // split down the middle on the plate. The type shrinks until the longest word fits.
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val plateStyle = MaterialTheme.typography.titleMedium
+    val fittedTitleSize = remember(title, width, plateStyle) {
+        val longest = title.split(' ').maxByOrNull { it.length } ?: title
+        val available = with(density) { (width * 0.77f).toPx() }.toInt()
+        var size = titleSize
+        repeat(16) {
+            val measured = measurer.measure(
+                text = AnnotatedString(longest),
+                style = plateStyle.copy(fontSize = size.sp),
+            ).size.width
+            if (measured <= available || size <= 7f) return@repeat
+            size -= 0.5f
+        }
+        size.coerceAtLeast(7f)
+    }
     Box(
         modifier = modifier
             .width(width)
@@ -386,9 +408,9 @@ fun BookCover(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = titleSize.sp,
-                    lineHeight = (titleSize * 1.22f).sp,
+                style = plateStyle.copy(
+                    fontSize = fittedTitleSize.sp,
+                    lineHeight = (fittedTitleSize * 1.22f).sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 color = Color(0xFFF4F0E8),

@@ -37,6 +37,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.BookCover
 import com.paperink.core.designsystem.component.rememberCover
@@ -551,6 +557,52 @@ private fun FilterRow(
 /** A shelf's name with its size after it, and the name alone when it holds nothing. */
 private fun withCount(name: String, count: Int): String = if (count > 0) "$name $count" else name
 
+/**
+ * A book's title on the shelf, sized so its longest word fits the column.
+ *
+ * A single long word has nowhere to wrap to, so the text layer splits it down the middle and the
+ * shelf shows "Frankenstei" over "n". Shrinking the type until the longest word fits is what a
+ * printed shelf does, and it never splits a name.
+ */
+@Composable
+private fun ShelfTitle(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val available = with(density) { maxWidth.toPx() }.toInt()
+        val longest = remember(text) { text.split(' ').maxByOrNull { it.length } ?: text }
+        val fitted = remember(text, available, style) {
+            if (available <= 0) {
+                style
+            } else {
+                var size = style.fontSize.value
+                // Fourteen steps is more than any shelf needs, and it guarantees the loop ends.
+                repeat(14) {
+                    val measured = measurer.measure(
+                        text = androidx.compose.ui.text.AnnotatedString(longest),
+                        style = style.copy(fontSize = size.sp),
+                    ).size.width
+                    if (measured <= available || size <= 10f) return@repeat
+                    size -= 0.5f
+                }
+                style.copy(fontSize = size.coerceAtLeast(10f).sp)
+            }
+        }
+        Text(
+            text = text,
+            style = fitted,
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** The shelf's two controls, as rows that carry their own current value. */
 @Composable
 private fun InlineControl(
@@ -650,12 +702,10 @@ private fun BookGrid(
                         }
                     }
                 }
-                Text(
+                ShelfTitle(
                     text = book.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
