@@ -278,9 +278,21 @@ class ReaderViewModel(
         _state.update {
             it.copy(content = ReaderContent.Pdf(title, file, pages, page), page = page)
         }
-        startOcr(file, pages, page)
+        startOcr(file, pages, page, title)
         loadReflow(page)
         observeWholeBookJob()
+    }
+
+    /**
+     * Whether the first pages have to be read just to learn the name of the book.
+     *
+     * When the file already carried a real title there is nothing to learn, and three pages of
+     * OCR at open are three pages of a slow phone's time spent for nothing.
+     */
+    private fun needsIdentityFromPages(title: String, file: File): Boolean {
+        val name = file.nameWithoutExtension
+        return title.isBlank() || title.trim().equals(name, ignoreCase = true) ||
+            title.trim().equals(file.name, ignoreCase = true)
     }
 
     /** The job's own progress, so the screen can say it is still reading the book. */
@@ -310,7 +322,7 @@ class ReaderViewModel(
      * Starts reading the pages while he reads the book: the first three pages first, so the name
      * and author can appear, then the pages just ahead of him. The whole book only on his word.
      */
-    private fun startOcr(file: File, pages: Int, page: Int) {
+    private fun startOcr(file: File, pages: Int, page: Int, title: String) {
         ocr?.close()
         val pipeline = OcrPipeline(
             bookId = bookId,
@@ -337,12 +349,17 @@ class ReaderViewModel(
                 }
             }
         }
-        viewModelScope.launch {
-            val identity = withContext(Dispatchers.Default) { pipeline.readIdentity(3) }
-            if (identity != null) {
-                _state.update { it.copy(ocrTitle = identity.title, ocrAuthor = identity.author) }
+        // The pages just ahead of him start being read first, because those are the ones he will
+        // look at next. Reading the front pages for a name and author waits its turn: doing it
+        // first is what made a scanned book feel like it was hanging before it opened.
+        pipeline.startAhead(page)
+        if (needsIdentityFromPages(title, file)) {
+            viewModelScope.launch {
+                val identity = withContext(Dispatchers.Default) { pipeline.readIdentity(3) }
+                if (identity != null) {
+                    _state.update { it.copy(ocrTitle = identity.title, ocrAuthor = identity.author) }
+                }
             }
-            pipeline.startAhead(page)
         }
     }
 
