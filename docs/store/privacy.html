@@ -18,6 +18,15 @@
   hr { border:0; border-top:1px solid var(--line); margin:3rem 0 2rem; }
   section[lang="en"] { direction:ltr; text-align:left; }
   code { font-size:.9em; }
+  /* On a phone a four-column table squeezes to one word per line. Each row becomes a small card
+     with its column name in front of the value, which is readable at 430px wide. */
+  @media (max-width: 620px) {
+    table, tbody, tr, td { display:block; width:100%; }
+    thead { display:none; }
+    tr { border:1px solid var(--line); border-radius:10px; padding:.7rem .8rem; margin:.7rem 0; }
+    td { border:0; padding:.15rem 0; }
+    td::before { content: attr(data-label) " · "; color:var(--muted); font-size:.85em; }
+  }
 </style>
 <main>
 <h1>إلفيرا: الخصوصية</h1>
@@ -30,10 +39,11 @@
 
 <h2>اللي ممكن يخرج، وبس لما تستخدم ميزة محتاجاه</h2>
 <table>
-  <tr><th>الميزة</th><th>اللي بيتبعت</th><th>إمتى</th><th>بيروح فين</th></tr>
-  <tr><td>بيانات الكتاب من الفهرس</td><td>رقم ISBN، أو اسم الكتاب والمؤلف</td><td>بس لما تفتح صفحة كتاب وملفه مفيهوش مؤلف ولا وصف</td><td>Open Library</td></tr>
-  <tr><td>الترجمة</td><td>ولا حاجة من الكتاب. الموديل نفسه هو اللي بيتنزّل</td><td>أول مرة تترجم لزوج لغات موديله مش على التليفون، على الواي فاي، وبعد موافقتك</td><td>تنزيل موديل من Google ML Kit</td></tr>
-  <tr><td>متجر الكتب</td><td>كلمات بحثك، وبعدين ملف الكتاب اللي تختاره</td><td>بس وإنت بتستخدم المتجر</td><td>Project Gutenberg / Internet Archive</td></tr>
+  <thead><tr><th>الميزة</th><th>اللي بيتبعت</th><th>إمتى</th><th>بيروح فين</th></tr></thead>
+  <tbody><tr><td data-label="الميزة">بيانات الكتاب من الفهرس</td><td data-label="اللي بيتبعت">رقم ISBN، أو اسم الكتاب والمؤلف</td><td data-label="إمتى">بس لما تفتح صفحة كتاب وملفه مفيهوش مؤلف ولا وصف</td><td data-label="بيروح فين">Open Library</td></tr>
+  <tr><td data-label="الميزة">الترجمة</td><td data-label="اللي بيتبعت">ولا حاجة من الكتاب. الموديل نفسه هو اللي بيتنزّل</td><td data-label="إمتى">أول مرة تترجم لزوج لغات موديله مش على التليفون، على الواي فاي، وبعد موافقتك</td><td data-label="بيروح فين">تنزيل موديل من Google ML Kit</td></tr>
+  <tr><td data-label="الميزة">متجر الكتب</td><td data-label="اللي بيتبعت">كلمات بحثك، وبعدين ملف الكتاب اللي تختاره</td><td data-label="إمتى">بس وإنت بتستخدم المتجر</td><td data-label="بيروح فين">Project Gutenberg / Internet Archive</td></tr>
+  </tbody>
 </table>
 <p>كل واحدة من دول ينفع تتقفل أو تتجنّب: بيانات الكتاب ليها مفتاح في الإعدادات، والترجمة بتشتغل من غير إنترنت بعد ما الموديل يبقى على التليفون، والمتجر مش بيتفتح غير لما تفتحه إنت.</p>
 
@@ -50,7 +60,6 @@
 <p>التطبيق منشور بواسطة مؤلفه، والكود المصدري على <span dir="ltr">github.com/mo12st/elvira</span>.</p>
 
 <hr>
-
 <section lang="en" dir="ltr">
 <h1>Elvira: privacy</h1>
 <p class="sub">Last updated 19 December 2026</p>
@@ -61,10 +70,11 @@
 
 <h2>What can leave, and only when you use a feature that needs it</h2>
 <table>
-  <tr><th>Feature</th><th>What is sent</th><th>When</th><th>Where it goes</th></tr>
-  <tr><td>Book details from a catalogue</td><td>The book's ISBN, or its title and author</td><td>Only when you open one book's page and that book's own file has no author or description</td><td>Open Library</td></tr>
-  <tr><td>Translation</td><td>Nothing of the book. The model itself is downloaded</td><td>The first time you translate into a language pair whose model is not on the phone, over Wi-Fi, after you agree</td><td>Google ML Kit model download</td></tr>
-  <tr><td>The archive store</td><td>Your search words; then the book file you choose to download</td><td>Only while you are using the store</td><td>Project Gutenberg / Internet Archive</td></tr>
+  <thead><tr><th>Feature</th><th>What is sent</th><th>When</th><th>Where it goes</th></tr></thead>
+  <tbody><tr><td data-label="Feature">Book details from a catalogue</td><td data-label="What is sent">The book's ISBN, or its title and author</td><td data-label="When">Only when you open one book's page and that book's own file has no author or description</td><td data-label="Where it goes">Open Library</td></tr>
+  <tr><td data-label="Feature">Translation</td><td data-label="What is sent">Nothing of the book. The model itself is downloaded</td><td data-label="When">The first time you translate into a language pair whose model is not on the phone, over Wi-Fi, after you agree</td><td data-label="Where it goes">Google ML Kit model download</td></tr>
+  <tr><td data-label="Feature">The archive store</td><td data-label="What is sent">Your search words; then the book file you choose to download</td><td data-label="When">Only while you are using the store</td><td data-label="Where it goes">Project Gutenberg / Internet Archive</td></tr>
+  </tbody>
 </table>
 <p>Each of these can be turned off or avoided: book details have a switch in Settings, translation works offline once its model is on the phone, and the store is only used if you open it.</p>
 
