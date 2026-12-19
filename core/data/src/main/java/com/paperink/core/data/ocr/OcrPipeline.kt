@@ -67,6 +67,23 @@ class OcrPipeline(
     private var workersRunning = 0
     private var closed = false
 
+    /**
+     * Engines, kept and reused.
+     *
+     * Starting Tesseract is the expensive part of reading a page, so an engine is built once and
+     * lent out rather than built and thrown away for every batch of pages.
+     */
+    private val idleEngines = ArrayDeque<PageOcrEngine>()
+
+    /**
+     * Pages that produced nothing at all.
+     *
+     * A page that could not be read will not read any better on the next attempt in the same
+     * session, and retrying it is what made a book with image pages crawl. It is remembered here
+     * and skipped; a later session tries it again with a fresh renderer.
+     */
+    private val unreadable = mutableSetOf<Int>()
+
     /** Reads up to [count] pages from the front and returns their text, in page order. */
     suspend fun readFrontPages(count: Int): List<String> {
         if (closed) return emptyList()
@@ -76,15 +93,12 @@ class OcrPipeline(
         val have = cached.map { it.pageIndex }.toSet()
         val missing = wanted.filter { it !in have }
         if (missing.isNotEmpty()) {
-            val model = withContext(Dispatchers.IO) { tessData.ensureInstalled() }
-            if (model != null) {
-                val engine = PageOcrEngine(tessData.root)
-                if (engine.start()) {
-                    try {
-                        for (page in missing) readPage(engine, page)
-                    } finally {
-                        engine.close()
-                    }
+            val engine = borrowEngine()
+            if (engine != null) {
+                try {
+                    for (page in missing) readPage(engine, page)
+                } finally {
+                    releaseEngine(engine)
                 }
             }
         }
@@ -103,7 +117,9 @@ class OcrPipeline(
         val to = minOf(pageCount - 1, from + ahead - 1)
         if (from > to) return
         scope.launch {
-            for (index in from..to) enqueue(index)
+            // His own pages go to the front: whatever else is queued, the page he is about to
+            // look at is the one worth reading first.
+            for (index in to downTo from) enqueue(index, atFront = true)
             pump()
         }
     }
@@ -115,14 +131,37 @@ class OcrPipeline(
     fun close() {
         closed = true
         scope.cancel()
+        idleEngines.forEach { runCatching { it.close() } }
+        idleEngines.clear()
     }
 
-    private suspend fun enqueue(page: Int) {
+    /** An engine from the pool, or a new one when none is free. */
+    private suspend fun borrowEngine(): PageOcrEngine? = lock.withLock {
+        idleEngines.removeFirstOrNull()
+    } ?: run {
+        val model = withContext(Dispatchers.IO) { tessData.ensureInstalled() } ?: return null
+        val engine = PageOcrEngine(tessData.root)
+        if (engine.start()) engine else null
+    }
+
+    /** Puts an engine back for the next batch instead of paying to start another. */
+    private suspend fun releaseEngine(engine: PageOcrEngine) {
+        if (closed) {
+            runCatching { engine.close() }
+            return
+        }
+        lock.withLock { idleEngines.addLast(engine) }
+    }
+
+    private suspend fun enqueue(page: Int, atFront: Boolean = false) {
         if (page < 0 || page >= pageCount) return
+        if (page in unreadable) return
         val stored = withContext(Dispatchers.IO) { dao.get(bookId, page) != null }
         if (stored) return
         lock.withLock {
-            if (page !in claimed && page !in queue) queue.addLast(page)
+            if (page !in claimed && page !in queue) {
+                if (atFront) queue.addFirst(page) else queue.addLast(page)
+            }
             _progress.value = _progress.value.copy(queued = queue.size)
         }
     }
@@ -145,10 +184,7 @@ class OcrPipeline(
 
     private suspend fun workerLoop() {
         try {
-            val model = withContext(Dispatchers.IO) { tessData.ensureInstalled() }
-            if (model == null) return
-            val engine = PageOcrEngine(tessData.root)
-            if (!engine.start()) return
+            val engine = borrowEngine() ?: return
             try {
                 while (scope.isActive) {
                     foreground.first { it }
@@ -156,7 +192,7 @@ class OcrPipeline(
                     readPage(engine, page)
                 }
             } finally {
-                engine.close()
+                releaseEngine(engine)
             }
         } finally {
             lock.withLock { workersRunning-- }
@@ -181,6 +217,7 @@ class OcrPipeline(
      * reading a page means, and this is not a second one.
      */
     private suspend fun readPage(engine: OcrEngine, page: Int) {
+        if (page in unreadable) return
         val row = OcrPageReader.read(
             bookId = bookId,
             page = page,
@@ -191,6 +228,7 @@ class OcrPipeline(
             retryDpi = retryDpi,
         )
         if (row == null) {
+            unreadable += page
             _progress.value = _progress.value.copy(failed = _progress.value.failed + 1)
         } else {
             _progress.value = _progress.value.copy(done = _progress.value.done + 1)
