@@ -597,6 +597,10 @@ private fun ShelfTitle(
             text = text,
             style = fitted,
             color = color,
+            // Two lines are always reserved, even when the title needs one: otherwise a short
+            // title lifts its author and its progress bar above the books beside it, and the grid
+            // reads as if the cells were sliding down the page.
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
