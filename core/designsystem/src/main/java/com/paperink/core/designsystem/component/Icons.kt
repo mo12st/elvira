@@ -190,8 +190,11 @@ fun IconList(tint: Color, size: Dp = 20.dp) {
         val w = this.size.width
         val h = this.size.height
         val sw = h * 0.075f
+        // Bullets and short lines, so this reads as a list and not as the page-of-text glyph it
+        // sat next to in the reader's tool row: two tools he cannot tell apart are one tool.
         listOf(0.25f, 0.5f, 0.75f).forEach { fy ->
-            drawLine(tint, Offset(w * 0.16f, h * fy), Offset(w * 0.84f, h * fy), sw, StrokeCap.Round)
+            drawCircle(tint, radius = sw * 0.8f, center = Offset(w * 0.18f, h * fy))
+            drawLine(tint, Offset(w * 0.34f, h * fy), Offset(w * 0.84f, h * fy), sw, StrokeCap.Round)
         }
     }
 }
