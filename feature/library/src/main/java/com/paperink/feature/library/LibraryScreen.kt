@@ -125,16 +125,20 @@ fun LibraryScreen(
             SearchField(query = state.query, onQueryChange = onQueryChange)
         }
 
-        FilterRow(
-            current = state.filter,
-            scope = state.scope,
-            scanCount = state.scanCount,
-            junkCount = state.junkCount,
-            statusCounts = state.statusCounts,
-            likedCount = state.likedCount,
-            readableCount = state.totalCount - state.junkCount,
-            onFilter = onFilter,
-        )
+        // With no books at all, every shelf is empty: the chips would be six controls that can
+        // only narrow nothing. The empty state carries the one action that fills them.
+        if (!state.hasNoBooksAtAll) {
+            FilterRow(
+                current = state.filter,
+                scope = state.scope,
+                scanCount = state.scanCount,
+                junkCount = state.junkCount,
+                statusCounts = state.statusCounts,
+                likedCount = state.likedCount,
+                readableCount = state.totalCount - state.junkCount,
+                onFilter = onFilter,
+            )
+        }
 
         // With an empty library the empty state already carries this action, so the row would be
         // a second way to start the same scan.
