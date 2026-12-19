@@ -24,8 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.paperink.core.designsystem.R
+import com.paperink.core.designsystem.component.readsRightToLeft
 import com.paperink.core.designsystem.component.EmptyState
 import com.paperink.core.designsystem.component.IconPlus
 import com.paperink.core.designsystem.component.PaperIconButton
@@ -102,13 +105,20 @@ fun CollectionsScreen(
                             modifier = Modifier.padding(top = 12.dp),
                         )
                         if (collection.description.isNotBlank()) {
+                            // A collection's name and description are his own words, in whatever
+                            // language he wrote them: the direction follows them, so an English
+                            // sentence ends its full stop where English puts it.
+                            val descriptionRtl = readsRightToLeft(collection.description)
                             Text(
                                 text = collection.description,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDirection = if (descriptionRtl) TextDirection.Rtl else TextDirection.Ltr,
+                                ),
                                 color = palette.inkMuted,
+                                textAlign = if (descriptionRtl) TextAlign.Right else TextAlign.Left,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 4.dp),
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                         }
                         Spacer(Modifier.height(8.dp))
