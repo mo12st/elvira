@@ -164,9 +164,19 @@ fun BookEditorScreen(
                 modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The format's name as a person reads it, not the enum's spelling: the screen is
+                // Arabic and "PRINT" is not a word in it.
                 BookFormat.entries.forEach { format ->
                     PaperChip(
-                        label = format.name,
+                        label = stringResource(
+                            when (format) {
+                                BookFormat.EPUB -> R.string.format_epub
+                                BookFormat.PDF -> R.string.format_pdf
+                                BookFormat.TXT -> R.string.format_txt
+                                BookFormat.PRINT -> R.string.format_print
+                                BookFormat.OTHER -> R.string.format_other
+                            },
+                        ),
                         selected = state.format == format,
                         onClick = { onFormat(format) },
                     )

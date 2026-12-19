@@ -38,17 +38,17 @@ val hasSigningKey = keyStorePath != null &&
 
 android {
     namespace = "com.paperink.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.paperink"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // Tesseract ships native libraries for four architectures. The phone is arm64, so the
         // other three are left out rather than carried in the APK.
         ndk { abiFilters += listOf("arm64-v8a") }
-        versionCode = 29
-        versionName = "0.7.18"
+        versionCode = 30
+        versionName = "0.7.19"
     }
 
     signingConfigs {
