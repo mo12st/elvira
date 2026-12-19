@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.BookCover
@@ -38,6 +40,7 @@ import com.paperink.core.designsystem.component.PaperButton
 import com.paperink.core.designsystem.component.PaperButtonStyle
 import com.paperink.core.designsystem.component.PaperChip
 import com.paperink.core.designsystem.component.PaperDivider
+import com.paperink.core.designsystem.component.readsRightToLeft
 import com.paperink.core.designsystem.component.PaperIconButton
 import com.paperink.core.designsystem.component.PaperTextField
 import com.paperink.core.designsystem.component.RatingStars
@@ -244,10 +247,20 @@ fun BookDetailsScreen(
             Spacer(Modifier.height(20.dp))
 
             Eyebrow(stringResource(R.string.book_details_about), modifier = Modifier.padding(horizontal = 20.dp))
+            // The description and the review are whatever language they were written in, which is
+            // not always the screen's: a direction that follows the words keeps a full stop at the
+            // end of the sentence instead of at the start of the line.
+            val descriptionText = book.description.ifBlank {
+                stringResource(R.string.book_details_no_description)
+            }
+            val descriptionRtl = readsRightToLeft(descriptionText)
             Text(
-                text = book.description.ifBlank { stringResource(R.string.book_details_no_description) },
-                style = MaterialTheme.typography.bodyLarge,
+                text = descriptionText,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    textDirection = if (descriptionRtl) TextDirection.Rtl else TextDirection.Ltr,
+                ),
                 color = palette.ink,
+                textAlign = if (descriptionRtl) TextAlign.Right else TextAlign.Left,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
             )
             // The file said nothing here and a public catalogue answered, so it says so. What
@@ -432,10 +445,15 @@ private fun ReviewBlock(book: Book, onStartReview: () -> Unit) {
                     .background(palette.surfaceRaised)
                     .padding(16.dp),
             ) {
+                val reviewRtl = readsRightToLeft(book.review)
                 Text(
                     text = book.review,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        textDirection = if (reviewRtl) TextDirection.Rtl else TextDirection.Ltr,
+                    ),
                     color = palette.ink,
+                    textAlign = if (reviewRtl) TextAlign.Right else TextAlign.Left,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

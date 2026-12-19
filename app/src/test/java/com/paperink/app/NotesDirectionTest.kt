@@ -1,5 +1,6 @@
 package com.paperink.app
 
+import com.paperink.core.designsystem.component.readsRightToLeft
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

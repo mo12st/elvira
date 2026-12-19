@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.paperink.core.data.online.Definition
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.Eyebrow
+import com.paperink.core.designsystem.component.readsRightToLeft
 import com.paperink.core.designsystem.component.IconBack
 import com.paperink.core.designsystem.component.PaperIconButton
 import com.paperink.core.designsystem.component.rememberFormattedDate
@@ -86,15 +87,7 @@ data class VocabularyLookup(
  * A note is written in whatever language he writes it in, so the list cannot decide the
  * direction for it. With no strong letter at all, it follows the app, which is right to left.
  */
-internal fun readsRightToLeft(text: String): Boolean {
-    for (c in text) {
-        when {
-            c in '\u0590'..'\u08FF' -> return true
-            c in 'a'..'z' || c in 'A'..'Z' -> return false
-        }
-    }
-    return true
-}
+
 
 /** One passage he kept, as the list needs it. */
 data class QuoteItem(
