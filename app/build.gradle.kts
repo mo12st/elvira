@@ -90,7 +90,16 @@ android {
         // compressed makes the file he downloads smaller; the installer unpacks them once.
         jniLibs { useLegacyPackaging = true }
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // The Compose UI tests drive real screens through Robolectric. Paparazzi's layoutlib runs
+        // in the same JVM for the screenshot tests and starves the Compose clock, so the two kinds
+        // of test are kept apart: the default task runs the screenshots, and the UI tests run in
+        // their own JVM with `--tests '*ScreenUiTest'`. See docs/testing.md.
+        unitTests.all { test ->
+            test.filter { excludeTestsMatching("com.paperink.app.ScreenUiTest") }
+        }
+    }
 }
 
 tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
@@ -136,5 +145,10 @@ dependencies {
     testImplementation("app.cash.paparazzi:paparazzi:1.3.5")
     // A real activity on the JVM, so a language change can be tested the way the phone does it.
     testImplementation("org.robolectric:robolectric:4.12.2")
+    // Screens driven by real gestures and real composition, not by reading the source.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("androidx.test:core:1.5.0")
 }
