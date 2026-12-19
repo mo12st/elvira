@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إلفيرا: الخصوصية · Elvira: privacy</title>
+<style>
+  :root { --ink:#2b2118; --muted:#6b5b4b; --paper:#f6efe3; --line:#e0d3c0; }
+  body { margin:0; background:var(--paper); color:var(--ink);
+         font:16px/1.7 "Noto Naskh Arabic","Segoe UI",system-ui,sans-serif; }
+  main { max-width:44rem; margin:0 auto; padding:2.5rem 1.25rem 4rem; }
+  h1 { font-size:1.7rem; margin:0 0 .25rem; }
+  h2 { font-size:1.15rem; margin:2rem 0 .5rem; }
+  p, li { color:var(--ink); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  table { width:100%; border-collapse:collapse; margin:1rem 0; font-size:.95rem; }
+  th, td { border:1px solid var(--line); padding:.5rem .6rem; text-align:start; vertical-align:top; }
+  th { background:#efe4d2; font-weight:600; }
+  hr { border:0; border-top:1px solid var(--line); margin:3rem 0 2rem; }
+  section[lang="en"] { direction:ltr; text-align:left; }
+  code { font-size:.9em; }
+</style>
+<main>
+<h1>إلفيرا: الخصوصية</h1>
+<p class="sub">آخر تحديث: 19 ديسمبر 2026</p>
+
+<p>إلفيرا بتحفظ مكتبتك على التليفون، ومفيش حساب ولا سيرفر ولا مزامنة. الصفحة دي بتقول بالظبط إيه اللي بيسيب الجهاز، وإمتى.</p>
+
+<h2>اللي مابيسيبش التليفون أبدًا</h2>
+<p>الكتب، ومكان القراءة، والعلامات، والاقتباسات، والملاحظات، والمفردات، والرفوف، وصورة الحساب، والمكتبة نفسها، والكتب اللي عندك. مفيش رفع، ومفيش نسخ احتياطي على سيرفر، ومفيش تحليلات ولا تقارير أعطال في التطبيق.</p>
+
+<h2>اللي ممكن يخرج، وبس لما تستخدم ميزة محتاجاه</h2>
+<table>
+  <tr><th>الميزة</th><th>اللي بيتبعت</th><th>إمتى</th><th>بيروح فين</th></tr>
+  <tr><td>بيانات الكتاب من الفهرس</td><td>رقم ISBN، أو اسم الكتاب والمؤلف</td><td>بس لما تفتح صفحة كتاب وملفه مفيهوش مؤلف ولا وصف</td><td>Open Library</td></tr>
+  <tr><td>الترجمة</td><td>ولا حاجة من الكتاب. الموديل نفسه هو اللي بيتنزّل</td><td>أول مرة تترجم لزوج لغات موديله مش على التليفون، على الواي فاي، وبعد موافقتك</td><td>تنزيل موديل من Google ML Kit</td></tr>
+  <tr><td>متجر الكتب</td><td>كلمات بحثك، وبعدين ملف الكتاب اللي تختاره</td><td>بس وإنت بتستخدم المتجر</td><td>Project Gutenberg / Internet Archive</td></tr>
+</table>
+<p>كل واحدة من دول ينفع تتقفل أو تتجنّب: بيانات الكتاب ليها مفتاح في الإعدادات، والترجمة بتشتغل من غير إنترنت بعد ما الموديل يبقى على التليفون، والمتجر مش بيتفتح غير لما تفتحه إنت.</p>
+
+<h2>اللي التطبيق بيخزنه على التليفون</h2>
+<p>كل اللي فوق، في مساحة التطبيق الخاصة. مسح التطبيق بيمسحها، ومفيش نسخة منها في أي مكان تاني إلا لو عملتها إنت بنفسك.</p>
+
+<h2>الأذونات</h2>
+<ul>
+  <li><strong>الوصول لكل الملفات</strong> (أندرويد 11 وأحدث): بيستخدم بس علشان يلاقي ملفات الكتب على التليفون، فالمكتبة تتملى لوحدها. مفيش أي حاجة بتترفع.</li>
+  <li><strong>الإنترنت</strong>: بيستخدم للميزات التلاتة اللي في الجدول فوق.</li>
+</ul>
+
+<h2>التواصل</h2>
+<p>التطبيق منشور بواسطة مؤلفه، والكود المصدري على <span dir="ltr">github.com/mo12st/elvira</span>.</p>
+
+<hr>
+
+<section lang="en" dir="ltr">
+<h1>Elvira: privacy</h1>
+<p class="sub">Last updated 19 December 2026</p>
+<p>Elvira keeps a library on the phone and has no account, no server and no sync. This page says exactly what leaves the device, and when.</p>
+
+<h2>What never leaves the phone</h2>
+<p>Books, reading progress, bookmarks, quotes, notes, vocabulary, collections, the profile picture, the library itself, and which books you own. There is no upload, no backup to a server, and no analytics or crash reporting service in the app.</p>
+
+<h2>What can leave, and only when you use a feature that needs it</h2>
+<table>
+  <tr><th>Feature</th><th>What is sent</th><th>When</th><th>Where it goes</th></tr>
+  <tr><td>Book details from a catalogue</td><td>The book's ISBN, or its title and author</td><td>Only when you open one book's page and that book's own file has no author or description</td><td>Open Library</td></tr>
+  <tr><td>Translation</td><td>Nothing of the book. The model itself is downloaded</td><td>The first time you translate into a language pair whose model is not on the phone, over Wi-Fi, after you agree</td><td>Google ML Kit model download</td></tr>
+  <tr><td>The archive store</td><td>Your search words; then the book file you choose to download</td><td>Only while you are using the store</td><td>Project Gutenberg / Internet Archive</td></tr>
+</table>
+<p>Each of these can be turned off or avoided: book details have a switch in Settings, translation works offline once its model is on the phone, and the store is only used if you open it.</p>
+
+<h2>What the app stores on the phone</h2>
+<p>Everything above, in the app's private storage. Uninstalling the app deletes it; there is no copy anywhere else unless you make one yourself.</p>
+
+<h2>Permissions</h2>
+<ul>
+  <li><strong>All files access</strong> (Android 11 and later): used only to find the book files on the phone, so the library fills itself. Nothing is uploaded.</li>
+  <li><strong>Internet</strong>: used for the three features in the table above.</li>
+</ul>
+
+<h2>Contact</h2>
+<p>The app is published by its author; the source is at github.com/mo12st/elvira.</p>
+</section>
+</main>
+</html>
