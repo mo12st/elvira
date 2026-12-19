@@ -42,6 +42,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -352,6 +355,8 @@ fun ReaderScreen(
                             PdfPages(
                                 file = content.file,
                                 page = state.page.coerceIn(0, content.pages - 1),
+                                pageCount = content.pages,
+                                onPage = onPageChanged,
                             )
                         }
                         if (showContents) {
@@ -1359,26 +1364,68 @@ private fun ParagraphView(
 }
 
 @Composable
-private fun PdfPages(file: File, page: Int) {
-    val palette = PaperTheme.palette
+@OptIn(ExperimentalFoundationApi::class)
+private fun PdfPages(
+    file: File,
+    page: Int,
+    pageCount: Int,
+    onPage: (Int) -> Unit,
+) {
     val inPreview = LocalInspectionMode.current
     val loader = remember(file) { if (inPreview) null else PdfPageLoader(file) }
     DisposableEffect(loader) { onDispose { loader?.close() } }
 
-    var scale by remember { mutableStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    val lastIndex = (pageCount - 1).coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = page.coerceIn(0, lastIndex)) { pageCount }
+    // A page drawn wider than the screen keeps the whole gesture: a swipe while zoomed moves the
+    // picture, not the book. Only a page at its normal size turns.
+    var zoomed by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(palette.surface)) {
+    // A page chosen from outside - the page box, a jump, the place he stopped at - moves the book.
+    LaunchedEffect(page, pageCount) {
+        if (page in 0..lastIndex && pagerState.currentPage != page) pagerState.scrollToPage(page)
+    }
+    // And a page he turns by hand is where he is now, so it is reported and remembered.
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { settled ->
+            if (settled != page) onPage(settled)
+        }
+    }
+
+    HorizontalPager(
+        state = pagerState,
+        modifier = Modifier.fillMaxSize().background(PaperTheme.palette.surface),
+        beyondBoundsPageCount = 1,
+        userScrollEnabled = !zoomed,
+    ) { index ->
+        PdfPageCanvas(loader = loader, index = index, onZoomChanged = { zoomed = it })
+    }
+}
+
+/** One page of a PDF, fitted to the space, with pinch to zoom it and a swipe to leave it. */
+@Composable
+private fun PdfPageCanvas(
+    loader: PdfPageLoader?,
+    index: Int,
+    onZoomChanged: (Boolean) -> Unit,
+) {
+    val palette = PaperTheme.palette
+    var scale by remember(index) { mutableStateOf(1f) }
+    var offset by remember(index) { mutableStateOf(Offset.Zero) }
+    var bitmap by remember(index) { mutableStateOf<ImageBitmap?>(null) }
+    var failed by remember(index) { mutableStateOf(false) }
+
+    LaunchedEffect(scale) { onZoomChanged(scale > 1.01f) }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }.toInt()
         val heightPx = with(LocalDensity.current) { maxHeight.toPx() }.toInt()
 
-        LaunchedEffect(page, widthPx, heightPx, loader) {
+        LaunchedEffect(index, widthPx, heightPx, loader) {
             scale = 1f
             offset = Offset.Zero
             if (loader != null && widthPx > 0 && heightPx > 0) {
-                val rendered = loader.render(page, widthPx, heightPx)
+                val rendered = loader.render(index, widthPx, heightPx)
                 failed = rendered == null
                 bitmap = rendered
             }
@@ -1387,7 +1434,7 @@ private fun PdfPages(file: File, page: Int) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(index) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         scale = (scale * zoom).coerceIn(1f, 4f)
                         offset = if (scale <= 1f) Offset.Zero else offset + pan
