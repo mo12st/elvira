@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -304,7 +305,17 @@ fun BookDetailsScreen(
                 book.publishedYear?.let { MetaRow(stringResource(R.string.book_details_year), it.toString()) }
                 book.pageCount?.let { MetaRow(stringResource(R.string.book_details_pages), it.toString()) }
                 if (book.language.isNotBlank()) {
-                    MetaRow(stringResource(R.string.book_details_language), book.language)
+                    // The file carries a code ("en"), which is not something a person reads. The
+                    // phone already knows the name of that language in his own language.
+                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    val languageName = remember(book.language, locale) {
+                        runCatching {
+                            java.util.Locale.forLanguageTag(book.language).getDisplayLanguage(locale)
+                        }.getOrNull()?.takeIf {
+                            it.isNotBlank() && !it.equals(book.language, ignoreCase = true)
+                        } ?: book.language
+                    }
+                    MetaRow(stringResource(R.string.book_details_language), languageName)
                 }
                 formatLabel(book.format)?.let { MetaRow(stringResource(R.string.book_details_format), it) }
                 if (book.genre.isNotBlank()) MetaRow(stringResource(R.string.field_genre), book.genre)

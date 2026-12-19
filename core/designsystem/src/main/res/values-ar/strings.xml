@@ -87,7 +87,7 @@
     <string name="book_details_about">عن الكتاب</string>
     <string name="book_details_details">التفاصيل</string>
     <string name="book_details_review">مراجعتك</string>
-    <string name="book_details_review_empty">لسه م كتبتش مراجعة.</string>
+    <string name="book_details_review_empty">لسه ما كتبتش مراجعة.</string>
     <string name="book_details_write_review">اكتب مراجعة</string>
     <string name="book_details_edit_review">عدّل المراجعة</string>
     <string name="book_details_rate">قيّم الكتاب</string>
