@@ -207,6 +207,9 @@ private fun BookRow(books: List<Book>, onOpenBook: (Long) -> Unit) {
                     text = book.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.ink,
+                    // Two lines are always reserved, so a short title does not lift its author
+                    // above the book beside it.
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 8.dp),
@@ -238,6 +241,9 @@ private fun FinishedRow(books: List<Book>, onOpenBook: (Long) -> Unit) {
                     text = book.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.ink,
+                    // Two lines are always reserved, so a short title does not lift its author
+                    // above the book beside it.
+                    minLines = 2,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 8.dp),
