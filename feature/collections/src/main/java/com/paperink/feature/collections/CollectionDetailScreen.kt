@@ -32,7 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.paperink.core.designsystem.component.readsRightToLeft
 import com.paperink.core.designsystem.R
 import com.paperink.core.designsystem.component.BookCover
 import com.paperink.core.designsystem.component.rememberCover
@@ -120,11 +123,16 @@ fun CollectionDetailScreen(
         }
 
         if (collection.description.isNotBlank()) {
+            // His own words, in whatever language he wrote them: the direction follows them.
+            val descriptionRtl = readsRightToLeft(collection.description)
             Text(
                 text = collection.description,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    textDirection = if (descriptionRtl) TextDirection.Rtl else TextDirection.Ltr,
+                ),
                 color = palette.inkMuted,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                textAlign = if (descriptionRtl) TextAlign.Right else TextAlign.Left,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
 
