@@ -47,8 +47,8 @@ android {
         // Tesseract ships native libraries for four architectures. The phone is arm64, so the
         // other three are left out rather than carried in the APK.
         ndk { abiFilters += listOf("arm64-v8a") }
-        versionCode = 24
-        versionName = "0.7.13"
+        versionCode = 25
+        versionName = "0.7.14"
     }
 
     signingConfigs {
