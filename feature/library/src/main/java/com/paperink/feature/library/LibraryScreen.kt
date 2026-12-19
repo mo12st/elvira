@@ -124,6 +124,9 @@ fun LibraryScreen(
             scope = state.scope,
             scanCount = state.scanCount,
             junkCount = state.junkCount,
+            statusCounts = state.statusCounts,
+            likedCount = state.likedCount,
+            readableCount = state.totalCount - state.junkCount,
             onFilter = onFilter,
         )
 
@@ -493,6 +496,9 @@ private fun FilterRow(
     scope: LibraryScope,
     scanCount: Int,
     junkCount: Int,
+    statusCounts: Map<ReadingStatus, Int>,
+    likedCount: Int,
+    readableCount: Int,
     onFilter: (ReadingStatus?, LibraryScope) -> Unit,
 ) {
     FlowRow(
@@ -503,17 +509,24 @@ private fun FilterRow(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PaperChip(
-            label = stringResource(R.string.library_filter_all),
+            label = withCount(stringResource(R.string.library_filter_all), readableCount),
             selected = scope == LibraryScope.READABLE && current == null,
             onClick = { onFilter(null, LibraryScope.READABLE) },
         )
+        // Each reading state is a shelf with its size on it, so he can see where the books are
+        // before opening one. A shelf that is empty stays visible but carries no number.
         ReadingStatus.entries.forEach { status ->
             PaperChip(
-                label = statusLabel(status),
+                label = withCount(statusLabel(status), statusCounts[status] ?: 0),
                 selected = scope == LibraryScope.READABLE && current == status,
                 onClick = { onFilter(status, LibraryScope.READABLE) },
             )
         }
+        PaperChip(
+            label = withCount(stringResource(R.string.library_filter_liked), likedCount),
+            selected = scope == LibraryScope.LIKED,
+            onClick = { onFilter(null, LibraryScope.LIKED) },
+        )
         // A scan is a book with a cost, so it sits on the shelf like any other and this chip is
         // how he takes it out of the way when he wants the plain text ones alone.
         if (scanCount > 0) {
@@ -534,6 +547,9 @@ private fun FilterRow(
         }
     }
 }
+
+/** A shelf's name with its size after it, and the name alone when it holds nothing. */
+private fun withCount(name: String, count: Int): String = if (count > 0) "$name $count" else name
 
 /** The shelf's two controls, as rows that carry their own current value. */
 @Composable

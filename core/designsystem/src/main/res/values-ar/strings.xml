@@ -52,6 +52,7 @@
     <string name="library_view_list">قائمة</string>
     <string name="library_view_shelf">رف</string>
     <string name="library_filter_all">الكل</string>
+    <string name="library_filter_liked">عجبني</string>
     <string name="library_empty_title">مفيش حاجة هنا لسه</string>
     <string name="library_empty_body">مفيش كتب مطابقة للفلتر ده.</string>
     <string name="library_no_results_title">مفيش نتائج</string>

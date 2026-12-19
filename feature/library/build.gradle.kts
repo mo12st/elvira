@@ -28,4 +28,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
+    testImplementation("junit:junit:4.13.2")
 }

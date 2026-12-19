@@ -1,6 +1,7 @@
 package com.paperink.feature.library
 
 import com.paperink.core.model.Book
+import com.paperink.core.model.BookClass
 import com.paperink.core.model.Collection
 import com.paperink.core.model.ReadingStatus
 
@@ -29,11 +30,52 @@ enum class LibrarySort(val storage: String) {
  * they are recorded, kept out of the way, and reachable only when he asks for them.
  */
 enum class LibraryScope(val storage: String) {
-    READABLE("readable"), SCANS("scans"), JUNK("junk");
+    READABLE("readable"), SCANS("scans"), JUNK("junk"), LIKED("liked");
 
     companion object {
         fun from(value: String?): LibraryScope = entries.firstOrNull { it.storage == value } ?: READABLE
     }
+}
+
+/**
+ * The shelf's filters, as plain functions over the loaded books.
+ *
+ * Kept out of the view model so the rule that decides what a shelf contains can be tested
+ * without a screen, a database or a phone.
+ */
+internal object LibraryFilters {
+
+    fun apply(
+        books: List<Book>,
+        query: String,
+        filter: ReadingStatus?,
+        scope: LibraryScope,
+    ): List<Book> {
+        val trimmed = query.trim()
+        return books.filter { book ->
+            val matchesScope = when (scope) {
+                LibraryScope.READABLE -> book.bookClass != BookClass.JUNK
+                LibraryScope.SCANS -> book.bookClass == BookClass.SCAN
+                LibraryScope.JUNK -> book.bookClass == BookClass.JUNK
+                // Liked is a shelf of the books he can read and marked, not of junk he once starred.
+                LibraryScope.LIKED -> book.favorite && book.bookClass != BookClass.JUNK
+            }
+            val matchesStatus = filter == null || book.status == filter
+            val matchesQuery = trimmed.isEmpty() ||
+                book.title.contains(trimmed, ignoreCase = true) ||
+                book.author.contains(trimmed, ignoreCase = true)
+            matchesScope && matchesStatus && matchesQuery
+        }
+    }
+
+    /** How many readable books sit on each shelf, so a shelf can say its size before opening it. */
+    fun statusCounts(books: List<Book>): Map<ReadingStatus, Int> =
+        ReadingStatus.entries.associateWith { status ->
+            books.count { it.status == status && it.bookClass != BookClass.JUNK }
+        }
+
+    fun likedCount(books: List<Book>): Int =
+        books.count { it.favorite && it.bookClass != BookClass.JUNK }
 }
 
 data class LibraryState(
@@ -50,6 +92,9 @@ data class LibraryState(
     val junkCount: Int = 0,
     /** How many books on the shelf are scans, so the scan chip can say how many it would show. */
     val scanCount: Int = 0,
+    /** How many books sit on each reading shelf, and how many are liked. */
+    val statusCounts: Map<ReadingStatus, Int> = emptyMap(),
+    val likedCount: Int = 0,
     val sort: LibrarySort = LibrarySort.RECENT,
     val view: LibraryView = LibraryView.GRID,
     val selection: Set<Long> = emptySet(),

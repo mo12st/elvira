@@ -52,6 +52,7 @@
     <string name="library_view_list">List</string>
     <string name="library_view_shelf">Shelf</string>
     <string name="library_filter_all">All</string>
+    <string name="library_filter_liked">Liked</string>
     <string name="library_empty_title">Nothing here yet</string>
     <string name="library_empty_body">No books match this filter.</string>
     <string name="library_no_results_title">No matches</string>

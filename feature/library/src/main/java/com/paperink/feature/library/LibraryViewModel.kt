@@ -79,6 +79,8 @@ class LibraryViewModel(
             scope = ui.scope,
             junkCount = allBooks.count { it.bookClass == BookClass.JUNK },
             scanCount = allBooks.count { it.bookClass == BookClass.SCAN },
+            statusCounts = LibraryFilters.statusCounts(allBooks),
+            likedCount = LibraryFilters.likedCount(allBooks),
             sort = sort,
             view = view,
             selection = ui.selection.intersect(allBooks.map { it.id }.toSet()),
@@ -101,21 +103,7 @@ class LibraryViewModel(
         query: String,
         filter: ReadingStatus?,
         scope: LibraryScope,
-    ): List<Book> {
-        val trimmed = query.trim()
-        return books.filter { book ->
-            val matchesScope = when (scope) {
-                LibraryScope.READABLE -> book.bookClass != BookClass.JUNK
-                LibraryScope.SCANS -> book.bookClass == BookClass.SCAN
-                LibraryScope.JUNK -> book.bookClass == BookClass.JUNK
-            }
-            val matchesStatus = filter == null || book.status == filter
-            val matchesQuery = trimmed.isEmpty() ||
-                book.title.contains(trimmed, ignoreCase = true) ||
-                book.author.contains(trimmed, ignoreCase = true)
-            matchesScope && matchesStatus && matchesQuery
-        }
-    }
+    ): List<Book> = LibraryFilters.apply(books, query, filter, scope)
 
     private fun applySort(books: List<Book>, sort: LibrarySort): List<Book> = when (sort) {
         LibrarySort.RECENT -> books.sortedByDescending { it.updatedAt }
