@@ -199,7 +199,9 @@ fun ReaderScreen(
             } else {
                 pdf.title
             }
-            else -> ""
+            // A book that failed to open still has a name: the header says which book failed
+            // rather than leaving the slot empty above the error.
+            else -> state.bookTitle
         }
         val progress: Float? = if (pdf != null) {
             (state.page + 1).toFloat() / pdf.pages

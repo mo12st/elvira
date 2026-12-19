@@ -100,7 +100,7 @@ android {
             test.filter { excludeTestsMatching("com.paperink.app.ScreenUiTest") }
             // The build machine is small: a test JVM that grows past this gets killed by the
             // kernel (exit 137) instead of failing a test.
-            test.maxHeapSize = "700m"
+            test.maxHeapSize = "500m"
         }
     }
 }
